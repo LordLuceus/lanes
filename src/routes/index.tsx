@@ -1,0 +1,125 @@
+import { Dialog } from '@kobalte/core/dialog';
+import { Title } from '@solidjs/meta';
+import { useNavigate, type RouteDefinition } from '@solidjs/router';
+import { For, Show, createMemo, createSignal, onFlush } from 'solid-js';
+
+import { getProjects, getSession } from '../lib/api';
+import { createProject } from '../lib/mutations';
+
+export const route = {
+  preload: () => {
+    void getSession();
+    void getProjects();
+  },
+} satisfies RouteDefinition;
+
+function NewProject() {
+  const navigate = useNavigate();
+  const [open, setOpen] = createSignal(false);
+  const [error, setError] = createSignal<string | null>(null);
+  const submit = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget as HTMLFormElement);
+    const key = String(form.get('key')).trim().toUpperCase();
+    const res = await createProject({ key, name: String(form.get('name')), description: String(form.get('description') ?? '') });
+    if (!res.ok) return setError(res.error.message);
+    // Close now, rather than holding the dialog open until the board has loaded.
+    onFlush(() => setOpen(false));
+    navigate(`/p/${key}`);
+  };
+  return (
+    <Dialog open={open()} onOpenChange={setOpen}>
+      <Dialog.Trigger class="btn btn-primary">New project</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay class="dialog-overlay" />
+        <Dialog.Content class="dialog">
+          <Dialog.Title class="text-lg font-semibold">New project</Dialog.Title>
+          <Dialog.Description class="mt-1 text-sm text-muted">
+            The key prefixes task ids (WEB-142) and can't be changed later. Members can't see the project until an admin grants them access.
+          </Dialog.Description>
+          <form class="mt-4 flex flex-col gap-3" onSubmit={submit}>
+            <div>
+              <label class="label" for="np-key">
+                Key
+              </label>
+              <input class="field uppercase" id="np-key" name="key" required pattern="[A-Za-z][A-Za-z0-9]{1,9}" maxlength="10" />
+            </div>
+            <div>
+              <label class="label" for="np-name">
+                Name
+              </label>
+              <input class="field" id="np-name" name="name" required maxlength="80" />
+            </div>
+            <div>
+              <label class="label" for="np-desc">
+                Description (optional)
+              </label>
+              <textarea class="field" id="np-desc" name="description" rows="2" />
+            </div>
+            <Show when={error()}>
+              <p role="alert" class="text-sm text-danger">
+                {error()}
+              </p>
+            </Show>
+            <div class="flex justify-end gap-2">
+              <button type="button" class="btn" onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+              <button class="btn btn-primary" type="submit">
+                Create project
+              </button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog>
+  );
+}
+
+export default function Projects() {
+  const session = createMemo(() => getSession());
+  const result = createMemo(() => getProjects());
+  const projects = () => {
+    const r = result();
+    return r?.ok ? r.data.projects : [];
+  };
+  return (
+    <main id="main" class="mx-auto w-full max-w-4xl p-6">
+      <Title>Projects - Lanes</Title>
+      <div class="flex items-center justify-between gap-4">
+        <h1 class="text-2xl font-semibold">Projects</h1>
+        <Show when={session().me?.can.create_projects}>
+          <NewProject />
+        </Show>
+      </div>
+      <ul class="mt-6 grid gap-3 sm:grid-cols-2">
+        <For
+          each={projects()}
+          keyed={(p) => p.key}
+          fallback={
+            <li class="text-muted">
+              {session().me?.can.create_projects
+                ? 'No projects yet. Create the first one.'
+                : 'You have no project access yet. Ask an admin for a grant.'}
+            </li>
+          }
+        >
+          {(p) => (
+            <li class="card-surface relative flex flex-col p-4 focus-within:border-accent hover:border-accent">
+              {/* Real block elements, not spans: Chrome drops spans from the accessibility tree and
+                  screen readers then read their text as one run-together line. */}
+              <h2 class="text-lg font-medium">
+                {/* The ::after stretches the link over the whole card. */}
+                <a href={`/p/${p().key}`} class="after:absolute after:inset-0">
+                  {p().name}
+                </a>
+              </h2>
+              <p class="order-first text-xs font-semibold text-muted">{p().key}</p>
+              <p class="text-sm text-muted">Your access: {p().access}</p>
+            </li>
+          )}
+        </For>
+      </ul>
+    </main>
+  );
+}

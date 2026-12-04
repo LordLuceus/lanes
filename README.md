@@ -1,0 +1,111 @@
+# Lanes
+
+An agent-first Kanban board: people use the web UI, agents use the MCP server, and both go through one service layer with the same accounts and permissions. The full design is in [SPEC.md](SPEC.md).
+
+**Status: phase 1 (Core) of the delivery plan in SPEC §12.**
+
+## What phase 1 includes
+
+- **Data model:** accounts, projects, columns with the seven categories (including `review`), tasks, labels, comments, grants, personal access tokens.
+- **Roles and grants:** admin, manager, member, with `read`/`write` grants per project. The permission matrix in SPEC §5.2 is covered by tests.
+- **Service layer:** every operation is defined once (input schema, access, handler) and reused by all three adapters.
+- **MCP server** at `/mcp` (stateless Streamable HTTP, MCP 2026-07-28): `whoami`, `list_projects`, `get_project`, `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task`, `add_comment`, `archive_task`, `manage_project`, `manage_access`.
+- **REST API** at `/api/v1`, mirroring the same operations.
+- **Web UI:** sign-in and first-run setup, project list, board with drag-and-drop, a "Move to…" menu and keyboard moves, task panel, and personal access tokens.
+
+Later phases add dependencies, subtasks, milestones, reviewers, the self-approval rule, notifications, `claim_task`, `next_tasks`, `get_updates`, live updates and activity (P2), then attachments, the Projects and Access areas, OAuth, rate limits and the audit log (P3).
+
+## Getting started
+
+Requires Node 24 and PostgreSQL.
+
+```bash
+npm install
+cp .env.example .env          # set DATABASE_URL and BETTER_AUTH_SECRET
+createdb lanes && createdb lanes_test
+npm run db:migrate            # Lanes tables, then Better Auth's `auth` schema
+npm run dev                   # http://localhost:3000
+```
+
+The first visit shows a setup form that creates the first admin. After that, admins create accounts: there is no public sign-up.
+
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Dev server with SSR |
+| `npm run build` / `npm start` | Production build and Node server |
+| `npm test` | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
+| `npm run typecheck` / `npm run lint` | `tsc` and oxlint |
+| `npm run db:migrate` | Run migrations |
+| `npm run db:codegen` | Regenerate `src/core/db/types.gen.ts` after a migration |
+
+Tests use the database in `TEST_DATABASE_URL` (default `postgres://lanes@127.0.0.1:5432/lanes_test`) and truncate it between tests.
+
+## Connecting an agent
+
+Create a token on the **Account** page (or `POST /api/v1/tokens`). For an agent that should not share your permissions, have an admin create a dedicated account and token:
+
+```bash
+curl -X POST $LANES/api/v1/accounts -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'content-type: application/json' -d '{"username":"build-bot","name":"Build bot","is_agent":true}'
+curl -X PUT $LANES/api/v1/accounts/build-bot/grants/WEB -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'content-type: application/json' -d '{"level":"write"}'
+curl -X POST $LANES/api/v1/tokens -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'content-type: application/json' -d '{"name":"CI agent","username":"build-bot"}'
+```
+
+Then point an MCP client at `https://your-host/mcp` with `Authorization: Bearer <token>`, or use the stdio wrapper for local clients:
+
+```bash
+LANES_URL=https://your-host LANES_TOKEN=lanes_pat_... node scripts/mcp-stdio.mjs
+```
+
+`/mcp` and `/api/v1` accept bearer tokens only, never the browser session cookie.
+
+## REST API
+
+| Method and path | Operation |
+|---|---|
+| `GET /whoami` | `whoami` |
+| `GET /projects`, `POST /projects` | `list_projects`, create project |
+| `GET`, `PATCH`, `DELETE /projects/:project` | `get_project`, update, archive |
+| `GET /projects/:project/board` | Whole board in one read |
+| `POST /projects/:project/columns`, `PATCH`/`DELETE …/columns/:column` | Configure columns |
+| `POST /projects/:project/labels`, `PATCH`/`DELETE …/labels/:label` | Configure labels |
+| `GET /tasks`, `POST /tasks` | `search_tasks` (filters in the query string), `create_task` |
+| `GET`, `PATCH`, `DELETE /tasks/:task` | `get_task`, `update_task`, `archive_task` |
+| `POST /tasks/:task/move`, `POST /tasks/:task/comments` | `move_task`, `add_comment` |
+| `GET /accounts`, `POST /accounts`, `PATCH /accounts/:username` | Accounts and roles (admin) |
+| `PUT`, `DELETE /accounts/:username/grants/:project` | Grants (admin) |
+| `GET /tokens`, `POST /tokens`, `DELETE /tokens/:id` | Personal access tokens |
+
+Errors use the fixed codes in SPEC §6.4 with the body `{ "error", "message", "current"? }`. `POST` accepts an `Idempotency-Key` header.
+
+## Architecture
+
+```
+src/core/            Framework-free service layer: the only place authorisation and validation happen
+  operations/        One definition per operation: Zod input, access level, MCP hints, handler
+  access.ts          Role and grant resolution
+  db/                Kysely client, hand-written migrations, generated table types
+src/server/          Adapters: Better Auth, the REST route table and MCP endpoint (http.ts), process wiring
+src/lib/             The web UI's server functions (api.ts) and client-side actions (mutations.ts)
+src/routes/          Pages (file-system routing)
+src/components/      Board, task panel, live-region announcer, Markdown
+scripts/             Migrations and the stdio MCP wrapper
+test/harness.ts      Test database and a world of accounts covering every role and grant
+```
+
+### Adding a feature
+
+1. Add a migration in `src/core/db/migrations/`, list it in `db/client.ts`, and run `npm run db:migrate && npm run db:codegen`.
+2. Write the tests, then define the operation with `defineOperation` in `src/core/operations/` and add it to the list in `src/core/index.ts`. Set `mcp: true` and it becomes an MCP tool.
+3. Add a line to the route table in `src/server/http.ts` for REST.
+4. For the UI, add a server function in `src/lib/api.ts` (and wrap writes in `src/lib/mutations.ts`).
+
+Authorisation never goes in an adapter: check access with `requireProject` / `requireRole` inside the operation.
+
+## Stack notes
+
+- Solid 2.0 with `@solidjs/vite-plugin`, `@solidjs/router` 2, Kobalte 2, Tailwind 4, Kysely + `pg`, Better Auth, Zod 4, `@modelcontextprotocol/server` v2.
+- `@dnd-kit/solid` does not support Solid 2 yet, so the board uses `@dnd-kit/dom` directly (the fallback in SPEC §14.2).
+- [AGENTS.md](AGENTS.md) carries the Solid 2.0 primer for coding agents. Read it before touching UI code.

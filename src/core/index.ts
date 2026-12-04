@@ -1,0 +1,108 @@
+// The service layer: the only place authorisation and validation happen
+// (SPEC §3.1). The web UI's server functions, the REST API and the MCP
+// server are thin adapters over `execute`.
+import { sql } from 'kysely';
+import { z } from 'zod';
+
+import { LanesError } from './errors';
+import { createToken, insertAccount, listTokens, manageAccess, resolveToken, revokeToken, toAccountInfo, whoami } from './operations/accounts';
+import { getProject, listProjects, manageProject } from './operations/projects';
+import { addComment, archiveTask, createTask, getBoard, getTask, moveTask, searchTasks, updateTask } from './operations/tasks';
+import type { Caller, ClientInfo, Deps, Operation } from './types';
+
+export type { AccountInfo, Caller, ClientInfo, Deps, Operation } from './types';
+export { LanesError } from './errors';
+
+/** Every operation, in catalogue order (SPEC §6.3). Add new ones here. */
+export const operations: Operation<any, any>[] = [
+  whoami,
+  listProjects,
+  getProject,
+  searchTasks,
+  getTask,
+  getBoard,
+  createTask,
+  updateTask,
+  moveTask,
+  addComment,
+  archiveTask,
+  manageProject,
+  manageAccess,
+  createToken,
+  listTokens,
+  revokeToken,
+];
+const byName = new Map(operations.map((op) => [op.name, op]));
+
+function validationError(error: z.ZodError): LanesError {
+  const issues = error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message));
+  return new LanesError('validation_failed', `${issues.join('; ')}. Fix the input and try again.`);
+}
+
+export function createLanes(deps: Deps) {
+  const { db } = deps;
+
+  async function callerFor(username: string, client: ClientInfo): Promise<Caller> {
+    const row = await db.selectFrom('account').selectAll().where('username', '=', username).executeTakeFirstOrThrow();
+    return { account: toAccountInfo(row), client };
+  }
+
+  return {
+    operations,
+
+    /**
+     * Runs one operation as `caller`. The account is re-read on every call so
+     * role, grant and deactivation changes take effect on the next request.
+     */
+    async execute(caller: Caller, name: string, input: unknown): Promise<unknown> {
+      const op = byName.get(name);
+      if (!op) throw new LanesError('not_found', `Unknown operation ${name}.`);
+      const row = await db.selectFrom('account').selectAll().where('id', '=', caller.account.id).executeTakeFirst();
+      if (!row || !row.active) {
+        throw new LanesError('permission_denied', 'This account has been deactivated. Ask an admin to reactivate it.');
+      }
+      const fresh: Caller = { account: toAccountInfo(row), client: caller.client };
+      try {
+        const parsed = op.input.parse(input ?? {});
+        if (op.hints.readOnly) return await op.handler({ db, caller: fresh, deps }, parsed);
+        return await db.transaction().execute((trx) => op.handler({ db: trx, caller: fresh, deps }, parsed));
+      } catch (e) {
+        if (e instanceof z.ZodError) throw validationError(e);
+        throw e;
+      }
+    },
+
+    /** First-run setup: creates the first admin. Refuses once any account exists. */
+    async bootstrapAdmin(input: { username: string; name: string; email?: string; password?: string }): Promise<Caller> {
+      return db.transaction().execute(async (trx) => {
+        // Serialise concurrent first-run submissions so only one can win.
+        await sql`select pg_advisory_xact_lock(4242)`.execute(trx);
+        const existing = await trx.selectFrom('account').select('id').limit(1).executeTakeFirst();
+        if (existing) {
+          throw new LanesError('permission_denied', 'This instance is already set up. Ask an admin to create an account for you.');
+        }
+        const account = await insertAccount(trx, deps, { ...input, role: 'admin', is_agent: false });
+        return { account, client: { kind: 'system', name: 'setup' } as ClientInfo };
+      });
+    },
+
+    async needsSetup(): Promise<boolean> {
+      return !(await db.selectFrom('account').select('id').limit(1).executeTakeFirst());
+    },
+
+    callerFor,
+
+    /** The caller behind a browser session's auth user, or null. */
+    async callerForAuthUser(authUserId: string, client: ClientInfo): Promise<Caller | null> {
+      const row = await db
+        .selectFrom('account').selectAll()
+        .where('auth_user_id', '=', authUserId).where('active', '=', true)
+        .executeTakeFirst();
+      return row ? { account: toAccountInfo(row), client } : null;
+    },
+
+    resolveToken: (token: string) => resolveToken(db, token),
+  };
+}
+
+export type Lanes = ReturnType<typeof createLanes>;

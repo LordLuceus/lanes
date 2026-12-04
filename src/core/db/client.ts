@@ -1,0 +1,31 @@
+import { Kysely, PostgresDialect } from 'kysely';
+import { Migrator, type Migration } from 'kysely/migration';
+import pg from 'pg';
+
+import type { DB } from './types.gen';
+import * as m001 from './migrations/001_core';
+
+export type Db = Kysely<DB>;
+
+// DATE columns stay 'YYYY-MM-DD' strings; they are calendar dates, not instants.
+pg.types.setTypeParser(1082, (v) => v);
+
+export function createDb(connectionString: string): { db: Db; pool: pg.Pool } {
+  const pool = new pg.Pool({ connectionString, max: 10 });
+  return { db: new Kysely<DB>({ dialect: new PostgresDialect({ pool }) }), pool };
+}
+
+// Migrations are listed statically so the same code runs from scripts, tests
+// and the bundled server (no filesystem scan at runtime).
+const migrations: Record<string, Migration> = {
+  '001_core': m001,
+};
+
+export async function migrateToLatest(db: Kysely<any>): Promise<void> {
+  const migrator = new Migrator({
+    db,
+    provider: { getMigrations: async () => migrations },
+  });
+  const { error } = await migrator.migrateToLatest();
+  if (error) throw error;
+}
