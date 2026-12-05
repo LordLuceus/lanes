@@ -1,8 +1,16 @@
 import { fileURLToPath } from 'node:url';
 import { fileRoutes } from 'filesystem-routing/vite';
+import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
+
+// Extra hostnames the dev server answers to, for when it sits behind a proxy
+// or tunnel (comma-separated, set in .env). Vite rejects unknown hosts.
+const allowedHosts = (loadEnv('development', process.cwd(), '').DEV_ALLOWED_HOSTS ?? '')
+  .split(',')
+  .map((h) => h.trim())
+  .filter(Boolean);
 
 export default defineConfig({
   // Turnkey streaming SSR: no index.html and no entry files — the plugin
@@ -38,6 +46,7 @@ export default defineConfig({
   ],
   server: {
     port: 3000,
+    allowedHosts,
     // 'localhost' can resolve to an address the sandbox proxy cannot reach.
     host: '0.0.0.0',
   },

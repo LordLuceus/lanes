@@ -22,6 +22,7 @@ declare module 'virtual:solid-env/server' {
     readonly "DATABASE_URL": __Out<__Schema["server"]["DATABASE_URL"]>;
     readonly "BETTER_AUTH_SECRET": __Out<__Schema["server"]["BETTER_AUTH_SECRET"]>;
     readonly "APP_URL": __Out<__Schema["server"]["APP_URL"]>;
+    readonly "TRUSTED_ORIGINS": __Out<__Schema["server"]["TRUSTED_ORIGINS"]>;
   };
   export { env };
   export default env;

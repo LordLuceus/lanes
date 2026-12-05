@@ -12,14 +12,16 @@ export interface AuthConfig {
   db: Db;
   secret: string;
   baseURL: string;
+  /** Origins besides baseURL that may sign in. */
+  trustedOrigins?: string[];
 }
 
-function authOptions({ db, secret, baseURL }: AuthConfig): BetterAuthOptions {
+function authOptions({ db, secret, baseURL, trustedOrigins = [] }: AuthConfig): BetterAuthOptions {
   return {
     database: { db: db as never, type: 'postgres', schemaName: 'auth' },
     secret,
     baseURL,
-    trustedOrigins: [baseURL],
+    trustedOrigins: [baseURL, ...trustedOrigins],
     // Accounts are created by an admin (or first-run setup), never by public sign-up.
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 8 },
     telemetry: { enabled: false },
