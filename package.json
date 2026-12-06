@@ -10,11 +10,12 @@
     "serve": "vite preview",
     "test": "vitest run",
     "lint": "oxlint src",
-    "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.mts",
+    "db:migrate": "npm run db:backup && tsx --env-file-if-exists=.env scripts/migrate.mts",
     "db:codegen": "kysely-codegen --dialect postgres --env-file .env --out-file src/core/db/types.gen.ts --exclude-pattern 'kysely_*'",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
-    "mcp:stdio": "node scripts/mcp-stdio.mjs"
+    "mcp:stdio": "node scripts/mcp-stdio.mjs",
+    "db:backup": "node --env-file-if-exists=.env scripts/backup.mjs"
   },
   "license": "MIT",
   "devDependencies": {

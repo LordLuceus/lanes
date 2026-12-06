@@ -38,7 +38,9 @@ The first visit shows a setup form that creates the first admin. After that, adm
 | `npm run db:migrate` | Run migrations |
 | `npm run db:codegen` | Regenerate `src/core/db/types.gen.ts` after a migration |
 
-Tests use the database in `TEST_DATABASE_URL` (default `postgres://lanes@127.0.0.1:5432/lanes_test`) and truncate it between tests.
+`npm run db:migrate` first backs the database up with `npm run db:backup` (to `~/lanes-backups`, newest 30 kept; set `BACKUP_DIR` to change it). To restore: `pg_restore --clean --if-exists -d "$DATABASE_URL" <file>`.
+
+Tests use the database in `TEST_DATABASE_URL` (default `postgres://lanes@127.0.0.1:5432/lanes_test`) and truncate it between tests. They refuse to run unless the database name ends in `_test`.
 
 ## Connecting an agent
 

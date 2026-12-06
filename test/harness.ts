@@ -21,6 +21,13 @@ export async function testLanes(): Promise<{ db: Db; lanes: Lanes }> {
   return shared;
 }
 
+// Tests truncate every table. Refuse to run against anything but a test database,
+// so a stray TEST_DATABASE_URL can never wipe real data.
+const testDbName = new URL(TEST_DATABASE_URL).pathname.slice(1);
+if (!testDbName.endsWith('_test')) {
+  throw new Error(`Refusing to run tests against "${testDbName}": the test database name must end in "_test".`);
+}
+
 export async function resetDb(db: Db): Promise<void> {
   await sql`truncate account, project, board_column, label, task, task_label,
     comment, project_grant, access_token, idempotency_key cascade`.execute(db);
