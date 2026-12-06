@@ -8,6 +8,16 @@ beforeEach(async () => {
 });
 
 describe('accounts and roles', () => {
+  it("lists each account's project grants, so every surface can show who can reach what", async () => {
+    const { accounts } = await w.run(w.admin, 'manage_access', { action: 'list_accounts' });
+    const grants = Object.fromEntries(accounts.map((a: any) => [a.username, a.grants]));
+    expect(grants.wes).toEqual([{ project: 'WEB', level: 'write' }]);
+    expect(grants.rita).toEqual([{ project: 'WEB', level: 'read' }]);
+    expect(grants.otto).toEqual([]);
+    // Admins and managers reach every project by role, not by grant.
+    expect(grants.ada).toEqual([]);
+  });
+
   it('bootstrapAdmin only works on an empty instance', async () => {
     await expect(w.lanes.bootstrapAdmin({ username: 'eve', name: 'Eve' })).rejects.toMatchObject({
       code: 'permission_denied',

@@ -6,9 +6,10 @@ import {
 } from "@solidjs/router";
 import { Show, createMemo } from "solid-js";
 
-import { Board } from "../../components/board/Board";
-import { TaskPanel } from "../../components/board/TaskPanel";
-import { getBoard, getSession } from "../../lib/api";
+import { Board } from "../../../components/board/Board";
+import { Markdown } from '../../../components/Markdown';
+import { TaskPanel } from "../../../components/board/TaskPanel";
+import { getBoard, getSession } from "../../../lib/api";
 
 export const route = {
   preload: ({ params }) => {
@@ -61,17 +62,28 @@ export default function ProjectBoard(props: RouteProps<"/p/:key">) {
         <div class="flex h-full">
           <main id="main" class="flex min-h-0 min-w-0 flex-1 flex-col">
             <Title>{`${data().project.name} - Lanes`}</Title>
-            <div class="px-4 pt-4">
-              <h1 class="text-xl font-semibold">
-                {`${data().project.name} `}
-                <span class="text-sm font-normal text-muted">
-                  {data().project.key}
-                </span>
-              </h1>
-              <Show when={data().project.access === "read"}>
-                <p class="text-sm text-muted">
-                  You have read access: you can look, but not change anything.
-                </p>
+            <div class="flex flex-wrap items-start justify-between gap-2 px-4 pt-4">
+              <div>
+                <h1 class="text-xl font-semibold">
+                  {`${data().project.name} `}
+                  <span class="text-sm font-normal text-muted">{data().project.key}</span>
+                </h1>
+                <Show when={data().project.description}>
+                  <details class="mt-1 text-sm">
+                    <summary class="cursor-pointer text-muted">About this project</summary>
+                    <div class="mt-1 max-w-prose">
+                      <Markdown text={data().project.description} />
+                    </div>
+                  </details>
+                </Show>
+                <Show when={data().project.access === 'read'}>
+                  <p class="text-sm text-muted">You have read access: you can look, but not change anything.</p>
+                </Show>
+              </div>
+              <Show when={data().project.access === 'manage'}>
+                <a class="btn" href={`/p/${data().project.key}/settings`}>
+                  Project settings
+                </a>
               </Show>
             </div>
             <Board data={data()} selected={selected()} />

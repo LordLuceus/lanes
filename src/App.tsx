@@ -23,6 +23,14 @@ function Header() {
             <a href="/" class="hover:underline">
               Projects
             </a>
+            <a href="/search" class="hover:underline">
+              Search
+            </a>
+            <Show when={me().can.manage_access}>
+              <a href="/people" class="hover:underline">
+                People
+              </a>
+            </Show>
             <span class="flex-1" />
             <a href="/account" class="hover:underline">
               {`${me().name} `}<span class="text-muted">({me().role})</span>

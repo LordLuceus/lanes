@@ -142,7 +142,7 @@ export const manageAccess = defineOperation({
     'Admin only. Manage accounts, roles and project grants. Set `action` to one of: ' +
     'create_account (username, name, email, password, role, is_agent), set_role (username, role), ' +
     'deactivate_account (username), reactivate_account (username), ' +
-    'set_grant (username, project, level: read, write or none), list_accounts.',
+    'set_grant (username, project, level: read, write or none), list_accounts (every account with its grants).',
   access: 'admin',
   hints: { readOnly: false, destructive: true, idempotent: false },
   mcp: true,
@@ -163,7 +163,22 @@ export const manageAccess = defineOperation({
     switch (input.action) {
       case 'list_accounts': {
         const rows = await ctx.db.selectFrom('account').selectAll().orderBy('username').execute();
-        return { accounts: rows.map((r) => publicAccount(toAccountInfo(r))) };
+        const grants = await ctx.db
+          .selectFrom('project_grant as g')
+          .innerJoin('project as p', 'p.id', 'g.project_id')
+          .select(['g.account_id', 'p.key as project', 'g.level'])
+          .where('p.archived_at', 'is', null)
+          .orderBy('p.key')
+          .execute();
+        return {
+          accounts: rows.map((r) => ({
+            ...publicAccount(toAccountInfo(r)),
+            // Members only: admins and managers reach every project by role.
+            grants: grants
+              .filter((g) => g.account_id === r.id && r.role === 'member')
+              .map((g) => ({ project: g.project, level: g.level as 'read' | 'write' })),
+          })),
+        };
       }
       case 'create_account':
         return { account: publicAccount(await insertAccount(ctx.db, ctx.deps, input)) };

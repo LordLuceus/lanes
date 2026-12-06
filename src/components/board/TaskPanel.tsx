@@ -1,4 +1,4 @@
-import { AlertDialog } from '@kobalte/core/alert-dialog';
+import { Dialog } from '@kobalte/core/dialog';
 import { For, Loading, Show, createMemo, createSignal, onSettled } from 'solid-js';
 
 import { getTask } from '../../lib/api';
@@ -277,15 +277,15 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
           {props.task.version}
         </span>
         <Show when={canWrite()}>
-          <AlertDialog open={confirming()} onOpenChange={setConfirming}>
-            <AlertDialog.Trigger class="btn btn-danger">Archive</AlertDialog.Trigger>
-            <AlertDialog.Portal>
-              <AlertDialog.Overlay class="dialog-overlay" />
-              <AlertDialog.Content class="dialog">
-                <AlertDialog.Title class="text-lg font-semibold">Archive {props.task.id}?</AlertDialog.Title>
-                <AlertDialog.Description class="mt-1 text-sm text-muted">
+          <Dialog open={confirming()} onOpenChange={setConfirming}>
+            <Dialog.Trigger class="btn btn-danger">Archive</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay class="dialog-overlay" />
+              <Dialog.Content class="dialog">
+                <Dialog.Title class="text-lg font-semibold">Archive {props.task.id}?</Dialog.Title>
+                <Dialog.Description class="mt-1 text-sm text-muted">
                   It leaves the board. Nothing is deleted: a manager or admin can restore it.
-                </AlertDialog.Description>
+                </Dialog.Description>
                 <div class="mt-4 flex justify-end gap-2">
                   <button type="button" class="btn" onClick={() => setConfirming(false)}>
                     Cancel
@@ -294,9 +294,9 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
                     Archive task
                   </button>
                 </div>
-              </AlertDialog.Content>
-            </AlertDialog.Portal>
-          </AlertDialog>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog>
         </Show>
       </footer>
     </div>

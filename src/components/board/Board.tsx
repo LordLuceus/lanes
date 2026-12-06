@@ -8,7 +8,7 @@ import type { BoardColumn, BoardData, TaskSummary, TaskWriteResult } from '../..
 import { useAnnounce } from '../announcer';
 import { TaskCard, type Placement } from './TaskCard';
 
-const CATEGORY_LABEL: Record<string, string> = {
+export const CATEGORY_LABEL: Record<string, string> = {
   backlog: 'Backlog', ready: 'Ready', active: 'Active', blocked: 'Blocked', review: 'Review', done: 'Done', cancelled: 'Cancelled',
 };
 

@@ -6,7 +6,19 @@ import { getRequestEvent, redirect } from '@solidjs/web';
 
 import { LanesError } from '../core/errors';
 import { lanes, sessionCaller } from '../server/runtime';
-import type { BoardData, ProjectList, TaskDetail, TaskWriteResult, TokenCreated, TokenList, WhoAmI } from './types';
+import type {
+  AccountList,
+  BoardData,
+  ProjectDetail,
+  ProjectList,
+  SearchFilters,
+  SearchResults,
+  TaskDetail,
+  TaskWriteResult,
+  TokenCreated,
+  TokenList,
+  WhoAmI,
+} from './types';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: { error: string; message: string; current?: unknown } };
 
@@ -61,16 +73,44 @@ export const getTask = query(async (task: string) => {
   return call<TaskDetail>('get_task', { task });
 }, 'task');
 
-export const getTokens = query(async () => {
+/** The caller's tokens, or (for admins) another account's. */
+export const getTokens = query(async (username?: string) => {
   'use server';
-  return call<TokenList>('list_tokens');
+  return call<TokenList>('list_tokens', username ? { username } : {});
 }, 'tokens');
+
+export const getProject = query(async (project: string) => {
+  'use server';
+  return call<ProjectDetail>('get_project', { project });
+}, 'project');
+
+export const getAccounts = query(async () => {
+  'use server';
+  return call<AccountList>('manage_access', { action: 'list_accounts' });
+}, 'accounts');
+
+export const searchTasks = query(async (filters: SearchFilters) => {
+  'use server';
+  return call<SearchResults>('search_tasks', { ...filters, detail: 'full', limit: 50 });
+}, 'search');
 
 // --- Writes ---------------------------------------------------------------------
 
 export async function createProject(input: { key: string; name: string; description?: string }) {
   'use server';
   return call<{ key: string }>('manage_project', { action: 'create_project', ...input });
+}
+
+/** Project configuration: details, columns and labels. `action` is one of manage_project's actions. */
+export async function manageProject(input: { action: string; project: string } & Record<string, unknown>) {
+  'use server';
+  return call<unknown>('manage_project', input);
+}
+
+/** Accounts, roles and grants (admin). `action` is one of manage_access's actions. */
+export async function manageAccess(input: { action: string } & Record<string, unknown>) {
+  'use server';
+  return call<unknown>('manage_access', input);
 }
 
 export async function createTask(input: { project: string; title: string; column?: string; blocked_reason?: string }) {
@@ -113,7 +153,7 @@ export async function addComment(input: { task: string; body: string }) {
   return call<unknown>('add_comment', input);
 }
 
-export async function createToken(input: { name: string; expires_in_days?: number }) {
+export async function createToken(input: { name: string; username?: string; expires_in_days?: number }) {
   'use server';
   return call<TokenCreated>('create_token', input);
 }

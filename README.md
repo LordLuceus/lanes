@@ -11,7 +11,7 @@ An agent-first Kanban board: people use the web UI, agents use the MCP server, a
 - **Service layer:** every operation is defined once (input schema, access, handler) and reused by all three adapters.
 - **MCP server** at `/mcp` (stateless Streamable HTTP, MCP 2026-07-28): `whoami`, `list_projects`, `get_project`, `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task`, `add_comment`, `archive_task`, `manage_project`, `manage_access`.
 - **REST API** at `/api/v1`, mirroring the same operations.
-- **Web UI:** sign-in and first-run setup, project list, board with drag-and-drop, a "Move to…" menu and keyboard moves, task panel, and personal access tokens.
+- **Web UI:** everything the MCP and REST surfaces can do. Sign-in and first-run setup, project list, board with drag-and-drop, a "Move to…" menu and keyboard moves, task panel, task search, project settings (details, columns, labels, archive), people (accounts, roles, project access, tokens for any account) and your own tokens.
 
 Later phases add dependencies, subtasks, milestones, reviewers, the self-approval rule, notifications, `claim_task`, `next_tasks`, `get_updates`, live updates and activity (P2), then attachments, the Projects and Access areas, OAuth, rate limits and the audit log (P3).
 
@@ -100,7 +100,7 @@ test/harness.ts      Test database and a world of accounts covering every role a
 1. Add a migration in `src/core/db/migrations/`, list it in `db/client.ts`, and run `npm run db:migrate && npm run db:codegen`.
 2. Write the tests, then define the operation with `defineOperation` in `src/core/operations/` and add it to the list in `src/core/index.ts`. Set `mcp: true` and it becomes an MCP tool.
 3. Add a line to the route table in `src/server/http.ts` for REST.
-4. For the UI, add a server function in `src/lib/api.ts` (and wrap writes in `src/lib/mutations.ts`).
+4. Add it to the UI: a server function in `src/lib/api.ts` (writes wrapped in `src/lib/mutations.ts`) and the page or control that uses it. This step is not optional: anything one surface can do, every surface must be able to do.
 
 Authorisation never goes in an adapter: check access with `requireProject` / `requireRole` inside the operation.
 
