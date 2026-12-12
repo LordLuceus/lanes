@@ -118,7 +118,12 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
         const i = target.tasks.findIndex((t) => t.id === anchor);
         if (i >= 0) at = place.before ? i : i + 1;
       }
-      target.tasks.splice(at, 0, { ...task, column: target.name, category: target.category });
+      target.tasks.splice(at, 0, {
+        ...task,
+        column: target.name,
+        category: target.category,
+        blocked_reason: target.category === 'blocked' ? (blocked_reason ?? task.blocked_reason) : null,
+      });
     });
     const res: Result<TaskWriteResult> = yield attempt(moveTask, { task: task.id, column, ...place, blocked_reason });
     if (res.ok) {

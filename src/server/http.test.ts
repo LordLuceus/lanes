@@ -193,7 +193,7 @@ describe('MCP endpoint', () => {
     expect(created.data).toEqual({
       task: {
         id: 'WEB-1', title: 'From an agent', column: 'Backlog', category: 'backlog', assignee: null,
-        priority: 'none', labels: [], due_date: null, version: 1,
+        priority: 'none', labels: [], due_date: null, blocked_reason: null, version: 1,
       },
       warnings: [],
     });

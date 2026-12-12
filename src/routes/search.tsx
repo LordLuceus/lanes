@@ -187,6 +187,7 @@ export default function Search() {
                           t().assignee ? `assigned to ${t().assignee}` : 'unassigned',
                           t().labels.length ? `labels: ${t().labels.join(', ')}` : null,
                           t().due_date ? `due ${t().due_date}` : null,
+                          t().blocked_reason ? `blocked: ${t().blocked_reason}` : null,
                           t().archived ? 'archived' : null,
                         ]
                           .filter(Boolean)

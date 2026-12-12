@@ -66,6 +66,8 @@ export function summary(t: TaskRow) {
     priority: t.priority,
     labels: t.labels,
     due_date: t.due_date,
+    // Why the task is stalled; null unless it sits in a `blocked` column.
+    blocked_reason: t.blocked_reason,
     version: t.version,
   };
 }
@@ -76,7 +78,6 @@ function full(t: TaskRow) {
     ...summary(t),
     project: t.project,
     description: t.description,
-    blocked_reason: t.blocked_reason,
     created_by: t.created_by,
     created_at: t.created_at.toISOString(),
     updated_at: t.updated_at.toISOString(),

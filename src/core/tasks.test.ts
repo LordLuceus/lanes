@@ -20,7 +20,7 @@ describe('create_task', () => {
     const { task, warnings } = await create({ title: 'Ship it' });
     expect(task).toEqual({
       id: 'WEB-1', title: 'Ship it', column: 'Backlog', category: 'backlog', assignee: null,
-      priority: 'none', labels: [], due_date: null, version: 1,
+      priority: 'none', labels: [], due_date: null, blocked_reason: null, version: 1,
     });
     expect(warnings).toEqual([]);
   });
@@ -194,6 +194,11 @@ describe('move_task', () => {
     await expectError(w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'Blocked' }), 'validation_failed', /blocked_reason/);
     await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'Blocked', blocked_reason: 'API down' });
     expect((await w.run(w.reader, 'get_task', { task: 'WEB-1' })).blocked_reason).toBe('API down');
+    // Summaries carry the reason too, so a board or search result shows why without opening the task.
+    const onBoard = (await w.run(w.reader, 'get_board', { project: 'WEB' })).columns.find((c: any) => c.name === 'Blocked').tasks[0];
+    expect(onBoard.blocked_reason).toBe('API down');
+    const found = (await w.run(w.reader, 'search_tasks', { category: 'blocked' })).tasks[0];
+    expect(found.blocked_reason).toBe('API down');
     await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'In Progress' });
     expect((await w.run(w.reader, 'get_task', { task: 'WEB-1' })).blocked_reason).toBeNull();
   });

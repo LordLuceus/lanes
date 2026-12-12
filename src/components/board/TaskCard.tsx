@@ -90,6 +90,10 @@ export function TaskCard(props: {
             </a>
           </h3>
           <p class="order-first text-xs font-semibold text-muted">{props.task.id}</p>
+          {/* One line on the card; the full reason is in the task panel (and is what screen readers read). */}
+          <Show when={props.task.blocked_reason}>
+            <p class="mt-1 truncate text-xs text-warn">Blocked: {props.task.blocked_reason}</p>
+          </Show>
         </div>
         <Show when={props.canWrite}>
           <DropdownMenu>
