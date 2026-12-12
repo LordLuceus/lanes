@@ -52,6 +52,7 @@ const ROUTES: Route[] = [
   { method: 'GET', path: '/projects/:project', op: 'get_project', input: ({ params }) => params },
   { method: 'PATCH', path: '/projects/:project', op: 'manage_project', input: body((p) => ({ action: 'update_project', ...p })) },
   { method: 'DELETE', path: '/projects/:project', op: 'manage_project', input: ({ params }) => ({ action: 'archive_project', ...params }) },
+  { method: 'POST', path: '/projects/:project/restore', op: 'manage_project', input: ({ params }) => ({ action: 'restore_project', ...params }) },
   { method: 'GET', path: '/projects/:project/board', op: 'get_board', input: ({ params }) => params },
   { method: 'POST', path: '/projects/:project/columns', op: 'manage_project', status: 201, input: body((p) => ({ action: 'add_column', ...p })) },
   { method: 'PATCH', path: '/projects/:project/columns/:column', op: 'manage_project', input: body((p) => ({ action: 'update_column', ...p })) },
@@ -65,6 +66,7 @@ const ROUTES: Route[] = [
   { method: 'GET', path: '/tasks/:task', op: 'get_task', input: ({ params }) => params },
   { method: 'PATCH', path: '/tasks/:task', op: 'update_task', input: body((p) => p) },
   { method: 'DELETE', path: '/tasks/:task', op: 'archive_task', input: ({ params }) => params },
+  { method: 'POST', path: '/tasks/:task/restore', op: 'restore_task', input: ({ params }) => params },
   { method: 'POST', path: '/tasks/:task/move', op: 'move_task', input: body((p) => p) },
   { method: 'POST', path: '/tasks/:task/comments', op: 'add_comment', status: 201, input: body((p) => p) },
 

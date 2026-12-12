@@ -63,6 +63,14 @@ export const getProjects = query(async () => {
   return call<ProjectList>('list_projects', { limit: 100 });
 }, 'projects');
 
+/** Archived projects the caller could restore (always empty for members). */
+export const getArchivedProjects = query(async () => {
+  'use server';
+  const res = await call<ProjectList>('list_projects', { limit: 100, include_archived: true });
+  if (res.ok) res.data.projects = res.data.projects.filter((p) => p.archived);
+  return res;
+}, 'archived-projects');
+
 export const getBoard = query(async (project: string) => {
   'use server';
   return call<BoardData>('get_board', { project });
@@ -146,6 +154,11 @@ export async function moveTask(input: {
 export async function archiveTask(task: string) {
   'use server';
   return call<TaskWriteResult>('archive_task', { task });
+}
+
+export async function restoreTask(task: string) {
+  'use server';
+  return call<TaskWriteResult>('restore_task', { task });
 }
 
 export async function addComment(input: { task: string; body: string }) {

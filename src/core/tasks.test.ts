@@ -238,6 +238,43 @@ describe('archive_task', () => {
   });
 });
 
+describe('restore_task', () => {
+  it('puts an archived task back at the bottom of its column, editable again', async () => {
+    await create({ title: 'One', column: 'Todo' });
+    await create({ title: 'Two', column: 'Todo' });
+    await w.run(w.writer, 'archive_task', { task: 'WEB-1' });
+    const before = (await w.run(w.reader, 'get_task', { task: 'WEB-1' })).version;
+
+    const res = await w.run(w.manager, 'restore_task', { task: 'WEB-1' });
+    expect(res.task).toMatchObject({ id: 'WEB-1', column: 'Todo', version: before + 1 });
+    expect(res.warnings).toEqual([]);
+    expect((await w.run(w.reader, 'get_task', { task: 'WEB-1' })).archived).toBe(false);
+    expect(await column('Todo')).toEqual(['WEB-2', 'WEB-1']);
+    await w.run(w.writer, 'update_task', { task: 'WEB-1', title: 'Edited' });
+  });
+
+  it('is a no-op on a task that is not archived', async () => {
+    await create();
+    const res = await w.run(w.manager, 'restore_task', { task: 'WEB-1' });
+    expect(res.task.version).toBe(1);
+  });
+
+  it('warns when the restore takes the column over its WIP limit', async () => {
+    await w.run(w.manager, 'manage_project', { action: 'update_column', project: 'WEB', column: 'In Progress', wip_limit: 1 });
+    await create({ column: 'In Progress' });
+    await w.run(w.writer, 'archive_task', { task: 'WEB-1' });
+    await create({ column: 'In Progress' });
+    const res = await w.run(w.manager, 'restore_task', { task: 'WEB-1' });
+    expect(res.warnings).toEqual([expect.stringMatching(/WIP limit exceeded in In Progress: 2 of 1/)]);
+  });
+
+  it('needs the manager or admin role, and says so', async () => {
+    await create();
+    await w.run(w.writer, 'archive_task', { task: 'WEB-1' });
+    await expectError(w.run(w.writer, 'restore_task', { task: 'WEB-1' }), 'permission_denied', /manager or admin/);
+  });
+});
+
 describe('add_comment', () => {
   it('adds a Markdown comment and supports idempotent retries', async () => {
     await create();

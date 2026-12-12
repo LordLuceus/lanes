@@ -3,13 +3,15 @@ import { Title } from '@solidjs/meta';
 import { useNavigate, type RouteDefinition } from '@solidjs/router';
 import { For, Show, createMemo, createSignal, onFlush } from 'solid-js';
 
-import { getProjects, getSession } from '../lib/api';
-import { createProject } from '../lib/mutations';
+import { useReport } from '../components/announcer';
+import { getArchivedProjects, getProjects, getSession } from '../lib/api';
+import { createProject, manageProject } from '../lib/mutations';
 
 export const route = {
   preload: () => {
     void getSession();
     void getProjects();
+    void getArchivedProjects();
   },
 } satisfies RouteDefinition;
 
@@ -83,11 +85,22 @@ export default function Projects() {
     const r = result();
     return r?.ok ? r.data.projects : [];
   };
+  const archivedResult = createMemo(() => getArchivedProjects());
+  const archived = () => {
+    const r = archivedResult();
+    return r?.ok ? r.data.projects : [];
+  };
+  const report = useReport();
+  const restore = async (key: string, name: string) => {
+    if (!(await report(manageProject({ action: 'restore_project', project: key }), `Project ${name} restored.`))) return;
+    // The row is gone; its section goes too when it was the last one.
+    requestAnimationFrame(() => (document.getElementById('archived-projects') ?? document.getElementById('projects-heading'))?.focus());
+  };
   return (
     <main id="main" class="mx-auto w-full max-w-4xl p-6">
       <Title>Projects - Lanes</Title>
       <div class="flex items-center justify-between gap-4">
-        <h1 class="text-2xl font-semibold">Projects</h1>
+        <h1 id="projects-heading" tabindex="-1" class="text-2xl font-semibold">Projects</h1>
         <Show when={session().me?.can.create_projects}>
           <NewProject />
         </Show>
@@ -120,6 +133,26 @@ export default function Projects() {
           )}
         </For>
       </ul>
+      <Show when={archived().length}>
+        <section class="mt-10">
+          <h2 id="archived-projects" tabindex="-1" class="text-lg font-semibold">Archived projects</h2>
+          <ul class="mt-3 flex flex-col gap-2">
+            <For each={archived()} keyed={(p) => p.key}>
+              {(p) => (
+                <li class="card-surface flex flex-wrap items-center justify-between gap-2 p-3">
+                  <p>
+                    {`${p().name} `}
+                    <span class="text-sm text-muted">({p().key})</span>
+                  </p>
+                  <button type="button" class="btn" onClick={() => void restore(p().key, p().name)}>
+                    Restore {p().name}
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </section>
+      </Show>
     </main>
   );
 }

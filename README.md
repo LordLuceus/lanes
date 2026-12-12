@@ -9,7 +9,7 @@ An agent-first Kanban board: people use the web UI, agents use the MCP server, a
 - **Data model:** accounts, projects, columns with the seven categories (including `review`), tasks, labels, comments, grants, personal access tokens.
 - **Roles and grants:** admin, manager, member, with `read`/`write` grants per project. The permission matrix in SPEC §5.2 is covered by tests.
 - **Service layer:** every operation is defined once (input schema, access, handler) and reused by all three adapters.
-- **MCP server** at `/mcp` (stateless Streamable HTTP, MCP 2026-07-28): `whoami`, `list_projects`, `get_project`, `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task`, `add_comment`, `archive_task`, `manage_project`, `manage_access`.
+- **MCP server** at `/mcp` (stateless Streamable HTTP, MCP 2026-07-28): `whoami`, `list_projects`, `get_project`, `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task`, `add_comment`, `archive_task`, `restore_task`, `manage_project`, `manage_access`.
 - **REST API** at `/api/v1`, mirroring the same operations.
 - **Web UI:** everything the MCP and REST surfaces can do. Sign-in and first-run setup, project list, board with drag-and-drop, a "Move to…" menu and keyboard moves, task panel, task search, project settings (details, columns, labels, archive), people (accounts, roles, project access, tokens for any account) and your own tokens.
 
@@ -70,12 +70,14 @@ LANES_URL=https://your-host LANES_TOKEN=lanes_pat_... node scripts/mcp-stdio.mjs
 | `GET /whoami` | `whoami` |
 | `GET /projects`, `POST /projects` | `list_projects`, create project |
 | `GET`, `PATCH`, `DELETE /projects/:project` | `get_project`, update, archive |
+| `POST /projects/:project/restore` | Restore an archived project (`GET /projects?include_archived=true` lists them) |
 | `GET /projects/:project/board` | Whole board in one read |
 | `POST /projects/:project/columns`, `PATCH`/`DELETE …/columns/:column` | Configure columns |
 | `POST /projects/:project/labels`, `PATCH`/`DELETE …/labels/:label` | Configure labels |
 | `GET /tasks`, `POST /tasks` | `search_tasks` (filters in the query string), `create_task` |
 | `GET`, `PATCH`, `DELETE /tasks/:task` | `get_task`, `update_task`, `archive_task` |
 | `POST /tasks/:task/move`, `POST /tasks/:task/comments` | `move_task`, `add_comment` |
+| `POST /tasks/:task/restore` | `restore_task` |
 | `GET /accounts`, `POST /accounts`, `PATCH /accounts/:username` | Accounts and roles (admin) |
 | `PUT`, `DELETE /accounts/:username/grants/:project` | Grants (admin) |
 | `GET /tokens`, `POST /tokens`, `DELETE /tokens/:id` | Personal access tokens |

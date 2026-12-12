@@ -326,7 +326,7 @@ function Archive(props: { project: ProjectDetail }) {
   const report = useReport();
   const navigate = useNavigate();
   const archive = async () => {
-    if (!confirm(`Archive the project ${props.project.name}? It disappears from every list and its tasks can no longer be changed.`)) return;
+    if (!confirm(`Archive the project ${props.project.name}? It disappears from every list until a manager or admin restores it.`)) return;
     if (await report(manageProject({ action: 'archive_project', project: props.project.key }), `Project ${props.project.name} archived.`)) {
       navigate('/');
     }
@@ -334,7 +334,7 @@ function Archive(props: { project: ProjectDetail }) {
   return (
     <section class="mt-10">
       <h2 class="text-lg font-semibold">Archive project</h2>
-      <p class="mt-1 text-sm text-muted">Nothing is deleted, but the project leaves every list and there is no way to restore it yet.</p>
+      <p class="mt-1 text-sm text-muted">Nothing is deleted, but the project leaves every list. A manager or admin can restore it from the Projects page.</p>
       <button class="btn btn-danger mt-3" type="button" onClick={archive}>
         Archive project
       </button>

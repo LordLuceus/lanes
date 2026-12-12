@@ -260,7 +260,8 @@ The access column shows the minimum needed. `read` and `write` mean a grant at t
 | `add_attachment` | write | Attach a file to a task. Attaching to a project needs manager. |
 | `remove_attachment` | write | Soft-delete a task attachment. Project-level attachments need manager. |
 | `archive_task` | write | Archive a task. A manager or admin can restore it. |
-| `manage_project` | manager | Create, update, or archive projects, columns, labels, and milestones, and change project settings. |
+| `restore_task` | manager | Restore an archived task to the bottom of the column it was archived from. |
+| `manage_project` | manager | Create, update, archive, or restore projects, columns, labels, and milestones, and change project settings. |
 | `manage_access` | admin | Create or deactivate accounts, set roles, and set grants. |
 
 **`blocked_by` rules**

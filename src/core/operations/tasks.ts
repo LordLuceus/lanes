@@ -100,14 +100,14 @@ const taskNotFound = (id: string) =>
 async function requireTask(
   ctx: Ctx,
   id: string,
-  need: 'read' | 'write',
+  need: 'read' | 'write' | 'manage',
   action: string,
 ): Promise<{ task: TaskRow; access: ProjectAccess }> {
   const { key, seq } = splitId(id);
   const [task] = await selectTasks(
     ctx.db,
     sql`p.key = ${key} and t.seq = ${seq} and p.archived_at is null`,
-    need === 'write' ? sql`for update of t` : sql``,
+    need === 'read' ? sql`` : sql`for update of t`,
   );
   const access = task ? await projectAccess(ctx.db, ctx.caller.account, task.project_id) : 'none';
   if (!task || access === 'none') throw taskNotFound(id);
@@ -452,6 +452,30 @@ export const archiveTask = defineOperation({
         .execute();
     }
     return { task: summary(await reload(ctx, task.uuid)), warnings: [] as string[] };
+  },
+});
+
+export const restoreTask = defineOperation({
+  name: 'restore_task',
+  title: 'Restore task',
+  description:
+    'Restore an archived task (managers and admins). It returns to the bottom of the column it was archived from. ' +
+    'Find archived tasks with search_tasks and `include_archived`.',
+  access: 'manager',
+  hints: { readOnly: false, destructive: false, idempotent: true },
+  mcp: true,
+  input: z.strictObject({ task: taskIdInput }),
+  async handler(ctx, input) {
+    const { task } = await requireTask(ctx, input.task, 'manage', 'Restoring archived tasks');
+    if (!task.archived_at) return { task: summary(task), warnings: [] as string[] };
+    const column = (await listColumns(ctx.db, task.project_id)).find((c) => c.id === task.column_id)!;
+    const position = await rankIn(ctx, column, task.uuid, { position: 'bottom' }, task.project);
+    await ctx.db
+      .updateTable('task')
+      .set({ archived_at: null, position, version: sql`version + 1`, updated_at: sql`clock_timestamp()` })
+      .where('id', '=', task.uuid)
+      .execute();
+    return { task: summary(await reload(ctx, task.uuid)), warnings: await wipWarnings(ctx, column) };
   },
 });
 

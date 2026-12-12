@@ -77,6 +77,19 @@ describe('REST API', () => {
     const archived = await api('writer', 'DELETE', '/tasks/WEB-1');
     expect(archived.status).toBe(200);
     expect((await api('reader', 'GET', '/tasks?project=WEB')).body.tasks).toEqual([]);
+
+    const restored = await api('manager', 'POST', '/tasks/WEB-1/restore');
+    expect(restored.status).toBe(200);
+    expect((await api('reader', 'GET', '/tasks?project=WEB')).body.tasks).toHaveLength(1);
+  });
+
+  it('archives and restores a project', async () => {
+    expect((await api('manager', 'DELETE', '/projects/WEB')).status).toBe(200);
+    expect((await api('manager', 'GET', '/projects')).body.projects).toEqual([]);
+    const listed = await api('manager', 'GET', '/projects?include_archived=true');
+    expect(listed.body.projects).toMatchObject([{ key: 'WEB', archived: true }]);
+    expect((await api('manager', 'POST', '/projects/WEB/restore')).status).toBe(200);
+    expect((await api('manager', 'GET', '/projects')).body.projects).toMatchObject([{ key: 'WEB', archived: false }]);
   });
 
   it('an Idempotency-Key header makes POSTs safe to retry', async () => {
@@ -172,7 +185,7 @@ describe('MCP endpoint', () => {
   it('lists the same P1 tool catalogue for every account, with accurate hints', async () => {
     const expected = [
       'whoami', 'list_projects', 'get_project', 'search_tasks', 'get_task', 'create_task', 'update_task',
-      'move_task', 'add_comment', 'archive_task', 'manage_project', 'manage_access',
+      'move_task', 'add_comment', 'archive_task', 'restore_task', 'manage_project', 'manage_access',
     ];
     for (const who of ['outsider', 'admin'] as const) {
       const { tools } = await (await connect(who)).listTools();

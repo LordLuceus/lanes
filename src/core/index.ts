@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { LanesError } from './errors';
 import { createToken, insertAccount, listTokens, manageAccess, resolveToken, revokeToken, toAccountInfo, whoami } from './operations/accounts';
 import { getProject, listProjects, manageProject } from './operations/projects';
-import { addComment, archiveTask, createTask, getBoard, getTask, moveTask, searchTasks, updateTask } from './operations/tasks';
+import { addComment, archiveTask, createTask, getBoard, getTask, moveTask, restoreTask, searchTasks, updateTask } from './operations/tasks';
 import type { Caller, ClientInfo, Deps, Operation } from './types';
 
 export type { AccountInfo, Caller, ClientInfo, Deps, Operation } from './types';
@@ -26,6 +26,7 @@ export const operations: Operation<any, any>[] = [
   moveTask,
   addComment,
   archiveTask,
+  restoreTask,
   manageProject,
   manageAccess,
   createToken,

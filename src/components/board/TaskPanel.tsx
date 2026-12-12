@@ -2,7 +2,7 @@ import { Dialog } from '@kobalte/core/dialog';
 import { For, Loading, Show, createMemo, createSignal, onSettled } from 'solid-js';
 
 import { getTask } from '../../lib/api';
-import { addComment, archiveTask, moveTask, updateTask } from '../../lib/mutations';
+import { addComment, archiveTask, moveTask, restoreTask, updateTask } from '../../lib/mutations';
 import { PRIORITIES, type BoardData, type TaskDetail } from '../../lib/types';
 import { useAnnounce } from '../announcer';
 import { Markdown } from '../Markdown';
@@ -53,6 +53,15 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
     } else announce(res.error.message, 'error');
   };
 
+  const restore = async () => {
+    const res = await restoreTask(props.task.id);
+    if (res.ok) {
+      announce([`${props.task.id} restored to ${res.data.task.column}.`, ...res.data.warnings].join(' '));
+      // The Restore button is gone now; don't drop focus back to the top of the page.
+      requestAnimationFrame(() => document.getElementById('tp-heading')?.focus());
+    } else announce(res.error.message, 'error');
+  };
+
   const archive = async () => {
     const res = await archiveTask(props.task.id);
     if (res.ok) {
@@ -64,7 +73,17 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
   return (
     <div class="flex flex-col gap-5">
       <Show when={props.task.archived}>
-        <p class="rounded border border-line p-2 text-sm text-muted">This task is archived and read-only.</p>
+        <div class="rounded border border-line p-2 text-sm">
+          <p class="text-muted">
+            This task is archived and read-only.
+            {props.board.project.access === 'manage' ? '' : ' A manager or admin can restore it.'}
+          </p>
+          <Show when={props.board.project.access === 'manage'}>
+            <button type="button" class="btn mt-2" onClick={restore}>
+              Restore task
+            </button>
+          </Show>
+        </div>
       </Show>
       <div>
         <label class="label" for="tp-title">
@@ -313,7 +332,7 @@ export function TaskPanel(props: { id: string; board: BoardData; onClose: () => 
       onKeyDown={(e) => e.key === 'Escape' && !e.defaultPrevented && props.onClose()}
     >
       <div class="mb-4 flex items-center justify-between">
-        <h2 ref={heading} tabindex="-1" class="text-sm font-semibold text-muted">
+        <h2 ref={heading} id="tp-heading" tabindex="-1" class="text-sm font-semibold text-muted">
           Task {props.id}
         </h2>
         <button type="button" class="btn min-h-7 px-2" onClick={() => props.onClose()}>

@@ -35,6 +35,30 @@ describe('projects', () => {
     expect(p).toMatchObject({ key: 'WEB', name: 'Site', description: 'The **site**' });
   });
 
+  it('archived projects can be listed and restored by managers and admins', async () => {
+    await w.run(w.writer, 'create_task', { project: 'WEB', title: 'Survives' });
+    await mp({ action: 'archive_project' });
+
+    // Only on request, and never to members, who can't restore.
+    expect((await w.run(w.manager, 'list_projects')).projects).toEqual([]);
+    expect((await w.run(w.manager, 'list_projects', { include_archived: true })).projects).toEqual([
+      { key: 'WEB', name: 'Website', access: 'manage', archived: true },
+    ]);
+    expect((await w.run(w.writer, 'list_projects', { include_archived: true })).projects).toEqual([]);
+    await expectError(w.run(w.writer, 'manage_project', { action: 'restore_project', project: 'WEB' }), 'permission_denied', /manager or admin/);
+    await expectError(w.run(w.outsider, 'manage_project', { action: 'restore_project', project: 'WEB' }), 'not_found');
+
+    const restored = await mp({ action: 'restore_project' });
+    expect(restored).toMatchObject({ key: 'WEB', name: 'Website' });
+    expect((await w.run(w.writer, 'list_projects')).projects).toEqual([{ key: 'WEB', name: 'Website', access: 'write', archived: false }]);
+    // Tasks and grants come back with it.
+    expect((await w.run(w.reader, 'get_task', { task: 'WEB-1' })).title).toBe('Survives');
+  });
+
+  it('restoring a project that is not archived changes nothing', async () => {
+    expect(await mp({ action: 'restore_project' })).toMatchObject({ key: 'WEB' });
+  });
+
   it('archived projects disappear from lists and lookups', async () => {
     await mp({ action: 'archive_project' });
     expect((await w.run(w.manager, 'list_projects')).projects).toEqual([]);

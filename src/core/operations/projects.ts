@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 
-import { requireProject, requireRole, roleAccess, type ProjectAccess, type ProjectRow } from '../access';
+import { assertAccess, projectAccess, projectNotFound, requireProject, requireRole, roleAccess, type ProjectAccess, type ProjectRow } from '../access';
 import { LanesError } from '../errors';
 import {
   decodeCursor, encodeCursor, nameInput, newProjectKey, pageInput, plural, projectKeyInput,
@@ -87,17 +87,21 @@ export const listProjects = defineOperation({
   access: 'read',
   hints: READ,
   mcp: true,
-  input: z.strictObject({ ...pageInput }),
+  input: z.strictObject({
+    include_archived: z.boolean().default(false).describe('Managers and admins: also list archived projects, which can be restored'),
+    ...pageInput,
+  }),
   async handler(ctx, input) {
     const { account } = ctx.caller;
     const after = input.cursor ? decodeCursor(input.cursor, (v): v is string => typeof v === 'string') : null;
     let q = ctx.db
       .selectFrom('project as p')
       .leftJoin('project_grant as g', (j) => j.onRef('g.project_id', '=', 'p.id').on('g.account_id', '=', account.id))
-      .select(['p.key', 'p.name', 'g.level'])
-      .where('p.archived_at', 'is', null)
+      .select(['p.key', 'p.name', 'g.level', 'p.archived_at'])
       .orderBy('p.key')
       .limit(input.limit + 1);
+    // Archived projects are shown only on request, and only to those who can restore them.
+    if (!input.include_archived || roleAccess(account.role) === 'none') q = q.where('p.archived_at', 'is', null);
     if (roleAccess(account.role) === 'none') q = q.where('g.level', 'is not', null);
     if (after) q = q.where('p.key', '>', after);
     const rows = await q.execute();
@@ -107,6 +111,7 @@ export const listProjects = defineOperation({
         key: r.key,
         name: r.name,
         access: roleAccess(account.role) === 'none' ? (r.level as ProjectAccess) : ('manage' as ProjectAccess),
+        archived: r.archived_at !== null,
       })),
       next_cursor: rows.length > input.limit ? encodeCursor(page.at(-1)!.key) : null,
     };
@@ -140,6 +145,7 @@ const actions = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create_project'), key: newProjectKey, name: nameInput, description: z.string().max(10_000).default('') }),
   z.object({ action: z.literal('update_project'), project: projectKeyInput, name: nameInput.optional(), description: z.string().max(10_000).optional() }),
   z.object({ action: z.literal('archive_project'), project: projectKeyInput }),
+  z.object({ action: z.literal('restore_project'), project: projectKeyInput }),
   z.object({ action: z.literal('add_column'), project: projectKeyInput, name: columnName, category, wip_limit: wipLimit.optional(), position: position.optional() }),
   z.object({ action: z.literal('update_column'), project: projectKeyInput, column: columnName, name: columnName.optional(), category: category.optional(), wip_limit: wipLimit.nullable().optional(), position: position.optional() }),
   z.object({ action: z.literal('remove_column'), project: projectKeyInput, column: columnName }),
@@ -180,7 +186,7 @@ export const manageProject = defineOperation({
   description:
     'Create, update or archive a project, and configure its columns and labels. ' +
     'Set `action` to one of: create_project (key, name, description), update_project (project, name, description), ' +
-    'archive_project (project), add_column (project, name, category, wip_limit, position), ' +
+    'archive_project (project), restore_project (project; list archived ones with list_projects include_archived), add_column (project, name, category, wip_limit, position), ' +
     'update_column (project, column, name, category, wip_limit, position), remove_column (project, column), ' +
     'add_label (project, name, colour), update_label (project, label, name, colour), remove_label (project, label). ' +
     'Returns the updated project.',
@@ -219,6 +225,17 @@ export const manageProject = defineOperation({
         .values(DEFAULT_COLUMNS.map((c, i) => ({ ...c, project_id: row.id, position: i + 1 })))
         .execute();
       return projectDetail(ctx, { ...row, access: 'manage' });
+    }
+
+    if (input.action === 'restore_project') {
+      // The one action that must find an archived project, so it can't use requireProject.
+      const key = input.project.toUpperCase();
+      const row = await ctx.db.selectFrom('project').selectAll().where('key', '=', key).executeTakeFirst();
+      const access = row ? await projectAccess(ctx.db, ctx.caller.account, row.id) : 'none';
+      if (!row || access === 'none') throw projectNotFound(key);
+      assertAccess(ctx, access, 'manage', key, 'Restoring archived projects');
+      if (row.archived_at) await ctx.db.updateTable('project').set({ archived_at: null }).where('id', '=', row.id).execute();
+      return projectDetail(ctx, { ...row, archived_at: null, access });
     }
 
     const noun = input.action.endsWith('_project') ? 'this project' : input.action.endsWith('_label') ? 'labels' : 'columns';
