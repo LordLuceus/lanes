@@ -52,6 +52,14 @@ export function TaskCard(props: {
 }) {
   let el!: HTMLLIElement;
   const colourOf = (name: string) => props.project.labels.find((l) => l.name === name)?.colour;
+  // The cards directly above and below this one in its column, if any.
+  const neighbour = (step: -1 | 1) => {
+    const tasks = props.columns.find((c) => c.name === props.task.column)?.tasks ?? [];
+    const i = tasks.findIndex((t) => t.id === props.task.id);
+    return i < 0 ? undefined : tasks[i + step];
+  };
+  const above = () => neighbour(-1);
+  const below = () => neighbour(1);
   const assigneeIsAgent = () => props.project.members.some((m) => m.username === props.task.assignee && m.is_agent);
 
   // Register with the drag-and-drop manager once it exists (client only).
@@ -111,7 +119,8 @@ export function TaskCard(props: {
                         disabled={col.name === props.task.column}
                         onSelect={() => props.onMove(col.name, {})}
                       >
-                        {col.name}
+                        {/* The space is inside the string so the name reads "Todo current", not "Todocurrent". */}
+                        {`${col.name} `}
                         <Show when={col.name === props.task.column}>
                           <span class="text-xs">current</span>
                         </Show>
@@ -119,13 +128,35 @@ export function TaskCard(props: {
                     )}
                   </For>
                 </DropdownMenu.Group>
-                <DropdownMenu.Separator class="my-1 border-line" />
-                <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { position: 'top' })}>
-                  Top of column
-                </DropdownMenu.Item>
-                <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { position: 'bottom' })}>
-                  Bottom of column
-                </DropdownMenu.Item>
+                {/* Only the moves that would change something: none of "top" or "up" on the first card,
+                    none of "down" or "bottom" on the last. */}
+                <Show when={above() || below()}>
+                  <DropdownMenu.Separator class="my-1 border-line" />
+                </Show>
+                <Show when={above()}>
+                  {(other) => (
+                    <>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { position: 'top' })}>
+                        Top of column
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { before: other().id })}>
+                        Up
+                      </DropdownMenu.Item>
+                    </>
+                  )}
+                </Show>
+                <Show when={below()}>
+                  {(other) => (
+                    <>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { after: other().id })}>
+                        Down
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { position: 'bottom' })}>
+                        Bottom of column
+                      </DropdownMenu.Item>
+                    </>
+                  )}
+                </Show>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu>
