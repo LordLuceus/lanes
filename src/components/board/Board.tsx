@@ -49,12 +49,14 @@ function Column(props: {
     return `Category: ${CATEGORY_LABEL[props.column.category]}, ${count}${over() ? ', over WIP limit' : ''}`;
   };
   return (
-    <section data-column={props.column.name} class="flex max-h-full w-72 shrink-0 flex-col rounded-lg bg-lane">
+    // Columns share the board's width: they shrink to 13rem, so six fit a 1080p screen even with
+    // the task panel open, and never grow past 18rem. Phones keep one wide column in view.
+    <section data-column={props.column.name} class="flex max-h-full max-w-72 min-w-[min(18rem,85vw)] flex-1 basis-0 flex-col rounded-lg bg-lane md:min-w-52">
       <header class="flex items-baseline justify-between gap-2 px-3 pt-2.5 pb-1.5">
-        <h2 class="font-semibold">
+        <h2 class="min-w-0 font-semibold">
           {props.column.name}
         </h2>
-        <p class="text-xs text-muted">
+        <p class="shrink-0 text-xs whitespace-nowrap text-muted">
           {/* One complete phrase for screen readers: adjacent inline fragments lose their spaces. */}
           <span class="sr-only">{summary()}</span>
           <span aria-hidden="true">
