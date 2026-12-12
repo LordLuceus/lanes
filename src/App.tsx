@@ -45,6 +45,19 @@ function Header() {
   );
 }
 
+/**
+ * The router handles the `#main` link as a navigation, so the browser never
+ * moves focus (and screen readers stay where they were). Move it by hand:
+ * `<main>` is made focusable for the occasion, without joining the tab order.
+ */
+function skipToContent(e: MouseEvent) {
+  const main = document.querySelector<HTMLElement>('main');
+  if (!main) return;
+  e.preventDefault();
+  main.tabIndex = -1;
+  main.focus();
+}
+
 export default function App() {
   return (
     <Router>
@@ -52,6 +65,7 @@ export default function App() {
         <Announcer>
           <a
             href="#main"
+            onClick={skipToContent}
             class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-2"
           >
             Skip to content
