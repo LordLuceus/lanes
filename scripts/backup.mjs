@@ -1,7 +1,7 @@
 // Dumps the database in DATABASE_URL to a timestamped file outside the
 // repository, and keeps the newest 30. Runs before every migration.
 //
-//   npm run db:backup
+//   pnpm db:backup
 //   Restore: pg_restore --clean --if-exists -d "$DATABASE_URL" <file>
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';

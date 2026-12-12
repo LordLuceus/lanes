@@ -10,7 +10,7 @@
     "serve": "vite preview",
     "test": "vitest run",
     "lint": "oxlint src",
-    "db:migrate": "npm run db:backup && tsx --env-file-if-exists=.env scripts/migrate.mts",
+    "db:migrate": "pnpm run db:backup && tsx --env-file-if-exists=.env scripts/migrate.mts",
     "db:codegen": "kysely-codegen --dialect postgres --env-file .env --out-file src/core/db/types.gen.ts --exclude-pattern 'kysely_*'",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
@@ -50,12 +50,8 @@
     "kysely": "^0.29.9",
     "marked": "^18.4.0",
     "pg": "^8.23.1",
-    "solid-js": "^2.0.0",
+    "solid-js": "catalog:",
     "zod": "^4.6.7"
   },
-  "overrides": {
-    "better-auth": {
-      "solid-js": "$solid-js"
-    }
-  }
+  "packageManager": "pnpm@12.28.0"
 }

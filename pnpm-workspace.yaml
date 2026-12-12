@@ -1,0 +1,30 @@
+# pnpm settings (pnpm reads these here, not from .npmrc or package.json).
+
+# Supply-chain guard: only install versions published at least three days ago
+# (the value is in minutes). This covers transitive dependencies too, and
+# installs fail rather than fall back to a newer version.
+minimumReleaseAge: 4320
+
+# One place for the Solid version, shared by package.json and the override below.
+catalog:
+  solid-js: ^2.0.0
+
+overrides:
+  # better-auth must use the project's Solid 2, not its own copy.
+  'better-auth>solid-js': 'catalog:'
+
+# Dependencies may only do what is listed here; anything new fails the install
+# until it is reviewed with `pnpm approve`.
+permissions:
+  # These packages offer agent skills. Not installed: AGENTS.md already points
+  # at the skill files inside node_modules.
+  '@solidjs/diagnostics':
+    skills: false
+  '@solidjs/web':
+    skills: false
+  solid-js:
+    skills: false
+
+allowBuilds:
+  # Downloads the platform binary that Vite and tsx need.
+  esbuild: true

@@ -20,25 +20,30 @@ Later phases add dependencies, subtasks, milestones, reviewers, the self-approva
 Requires Node 24 and PostgreSQL.
 
 ```bash
-npm install
+pnpm install
 cp .env.example .env          # set DATABASE_URL and BETTER_AUTH_SECRET
 createdb lanes && createdb lanes_test
-npm run db:migrate            # Lanes tables, then Better Auth's `auth` schema
-npm run dev                   # http://localhost:3000
+pnpm db:migrate            # Lanes tables, then Better Auth's `auth` schema
+pnpm dev                   # http://localhost:3000
 ```
 
 The first visit shows a setup form that creates the first admin. After that, admins create accounts: there is no public sign-up.
 
 | Script | Purpose |
 |---|---|
-| `npm run dev` | Dev server with SSR |
-| `npm run build` / `npm start` | Production build and Node server |
-| `npm test` | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
-| `npm run typecheck` / `npm run lint` | `tsc` and oxlint |
-| `npm run db:migrate` | Run migrations |
-| `npm run db:codegen` | Regenerate `src/core/db/types.gen.ts` after a migration |
+| `pnpm dev` | Dev server with SSR |
+| `pnpm build` / `pnpm start` | Production build and Node server |
+| `pnpm test` | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
+| `pnpm typecheck` / `pnpm lint` | `tsc` and oxlint |
+| `pnpm db:migrate` | Run migrations |
+| `pnpm db:codegen` | Regenerate `src/core/db/types.gen.ts` after a migration |
 
-`npm run db:migrate` first backs the database up with `npm run db:backup` (to `~/lanes-backups`, newest 30 kept; set `BACKUP_DIR` to change it). To restore: `pg_restore --clean --if-exists -d "$DATABASE_URL" <file>`.
+The package manager is [pnpm](https://pnpm.io), pinned by the `packageManager` field (run `corepack enable pnpm` once to get it). Its settings are in `pnpm-workspace.yaml`:
+
+- `minimumReleaseAge: 4320`: a version can only be installed once it has been published for three days, transitive dependencies included. If you need a newer one urgently, list it under `minimumReleaseAgeExclude`.
+- Dependencies can't run build scripts or install agent skills unless approved there. When an install stops on a new request, review it with `pnpm approve`.
+
+`pnpm db:migrate` first backs the database up with `pnpm db:backup` (to `~/lanes-backups`, newest 30 kept; set `BACKUP_DIR` to change it). To restore: `pg_restore --clean --if-exists -d "$DATABASE_URL" <file>`.
 
 Tests use the database in `TEST_DATABASE_URL` (default `postgres://lanes@127.0.0.1:5432/lanes_test`) and truncate it between tests. They refuse to run unless the database name ends in `_test`.
 
@@ -101,7 +106,7 @@ test/harness.ts      Test database and a world of accounts covering every role a
 
 ### Adding a feature
 
-1. Add a migration in `src/core/db/migrations/`, list it in `db/client.ts`, and run `npm run db:migrate && npm run db:codegen`.
+1. Add a migration in `src/core/db/migrations/`, list it in `db/client.ts`, and run `pnpm db:migrate && pnpm db:codegen`.
 2. Write the tests, then define the operation with `defineOperation` in `src/core/operations/` and add it to the list in `src/core/index.ts`. Set `mcp: true` and it becomes an MCP tool.
 3. Add a line to the route table in `src/server/http.ts` for REST.
 4. Add it to the UI: a server function in `src/lib/api.ts` (writes wrapped in `src/lib/mutations.ts`) and the page or control that uses it. This step is not optional: anything one surface can do, every surface must be able to do.
