@@ -45,3 +45,27 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # Builds the production image and starts it with its database, exactly as
+  # compose.yaml would on a server, then checks that it answers.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
+      POSTGRES_PASSWORD: cionlypassword
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build
+      - run: docker compose up -d --wait --wait-timeout 120
+      - name: Check the app answers
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/v1/whoami)" = 401
+      - name: Check the maintenance scripts run inside the image
+        run: |
+          docker compose exec -T app node dist/scripts/export-project.mjs NOPE - 2>&1 | grep -q "Project NOPE not found"
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs

@@ -1,0 +1,46 @@
+# Lanes in production: the app and its PostgreSQL database.
+#
+#   cp .env.production.example .env    # then fill it in
+#   docker compose up -d
+#
+# The app listens on 127.0.0.1:3000 by default: put a reverse proxy with
+# HTTPS in front of it (Caddy, nginx, Traefik) and set APP_URL to the public
+# address. Settings come from the .env file next to this one.
+
+services:
+  app:
+    # Released images are published by the Release workflow. `docker compose
+    # build` builds the same image from this checkout instead.
+    image: ghcr.io/lordluceus/lanes:${LANES_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://lanes:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/lanes
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
+      APP_URL: ${APP_URL:?Set APP_URL in .env to the public address, e.g. https://lanes.example.com}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+    ports:
+      - '${LANES_BIND:-127.0.0.1:3000}:3000'
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lanes
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: lanes
+    volumes:
+      # All data lives in this named volume. `docker compose down` keeps it;
+      # `docker compose down -v` deletes it.
+      - lanes-db:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lanes -d lanes']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  lanes-db:

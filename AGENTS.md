@@ -112,6 +112,7 @@ Also:
 - All authorisation and validation live in `src/core`. Adapters (`src/server/http.ts`, `src/lib/api.ts`) only authenticate and delegate.
 - The package manager is pnpm (`pnpm install`, `pnpm test`, `pnpm exec <tool>`), never npm or npx. `pnpm-workspace.yaml` holds a three-day minimum release age: don't lower it or add exclusions to get an install through without asking.
 - Formatting is oxfmt's job (`.oxfmtrc.json`): run `pnpm format` after editing, and don't hand-format or add other formatters. `pnpm check` (format check, lint, typecheck) runs in a pre-commit hook and in CI with the tests: fix what it reports, never bypass it with `--no-verify`.
+- Production is the Docker image (`Dockerfile`, `compose.yaml`), deployed by `.github/workflows/release.yml` when a release is published. Anything the server needs at runtime must be in `dependencies`, not `devDependencies`, and scripts that must run in production are bundled by `pnpm build:scripts` into `dist/scripts`. There is no Docker on the dev sprite: the `image` job in CI is what builds and starts the image.
 - Work test-first. `pnpm test` needs Postgres with a `lanes_test` database.
 - UI writes must go through `src/lib/mutations.ts`: a server function only triggers the router's revalidation when it is called inside a Solid `action`.
 - Server function arguments are JSON: never pass `undefined` fields (the `attempt` helper strips them).
