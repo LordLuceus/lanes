@@ -31,6 +31,8 @@ export interface AccountInfo {
 export interface ClientInfo {
   kind: 'web' | 'token' | 'oauth' | 'system';
   name: string;
+  /** The browser session behind a web caller, so a password change can keep it signed in. */
+  session?: string;
 }
 
 export interface Caller {
@@ -41,9 +43,13 @@ export interface Caller {
 /** Ports the core needs from the outside world. */
 export interface Deps {
   db: Db;
-  /** Creates sign-in credentials for a human account; returns the auth user id. */
+  /** Email-and-password sign-in for human accounts. Passwords never touch Lanes's own tables. */
   credentials?: {
+    /** Creates the sign-in; returns the auth user id. */
     createUser(input: { email: string; name: string; password: string }): Promise<string>;
+    verifyPassword(authUserId: string, password: string): Promise<boolean>;
+    /** Replaces the password and signs out the user's browser sessions, except `keepSession`. */
+    setPassword(authUserId: string, password: string, keepSession?: string): Promise<void>;
   };
 }
 

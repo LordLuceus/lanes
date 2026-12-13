@@ -32,6 +32,7 @@ function mutation<A extends unknown[], T>(fn: (...args: A) => Promise<Result<T>>
 export const createProject = mutation(api.createProject);
 export const manageProject = mutation(api.manageProject);
 export const manageAccess = mutation(api.manageAccess);
+export const changePassword = mutation(api.changePassword);
 export const createTask = mutation(api.createTask);
 export const updateTask = mutation(api.updateTask);
 export const moveTask = mutation(api.moveTask);

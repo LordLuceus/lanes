@@ -79,6 +79,7 @@ const actions = z.discriminatedUnion('action', [
   z.object({ action: z.literal('deactivate_account'), username: usernameInput }),
   z.object({ action: z.literal('reactivate_account'), username: usernameInput }),
   z.object({ action: z.literal('set_grant'), username: usernameInput, project: projectKeyInput, level: z.enum(['read', 'write', 'none']) }),
+  z.object({ action: z.literal('set_password'), username: usernameInput, password }),
   z.object({ action: z.literal('list_accounts') }),
 ]);
 
@@ -135,6 +136,38 @@ export async function insertAccount(
   return toAccountInfo(row);
 }
 
+function requireCredentials(ctx: Ctx) {
+  if (!ctx.deps.credentials) throw new LanesError('validation_failed', 'password: sign-in credentials are not available here.');
+  return ctx.deps.credentials;
+}
+
+export const changePassword = defineOperation({
+  name: 'change_password',
+  title: 'Change password',
+  description:
+    'Change your own sign-in password. Needs the current password. Other browser sessions are signed out; tokens keep working.',
+  access: 'any',
+  hints: { readOnly: false, destructive: false, idempotent: false },
+  // Not an MCP tool: passwords should not pass through a model's context.
+  mcp: false,
+  input: z.strictObject({ current_password: z.string().min(1).max(200), new_password: password }),
+  async handler(ctx, input) {
+    const credentials = requireCredentials(ctx);
+    const row = await ctx.db.selectFrom('account').select('auth_user_id').where('id', '=', ctx.caller.account.id).executeTakeFirstOrThrow();
+    if (!row.auth_user_id) {
+      throw new LanesError('validation_failed', 'This account has no password: it works through tokens. An admin can set one if it has an email.');
+    }
+    if (!(await credentials.verifyPassword(row.auth_user_id, input.current_password))) {
+      throw new LanesError('permission_denied', 'The current password is not correct. Nothing was changed.');
+    }
+    if (input.new_password === input.current_password) {
+      throw new LanesError('validation_failed', 'new_password: must be different from the current password.');
+    }
+    await credentials.setPassword(row.auth_user_id, input.new_password, ctx.caller.client.session);
+    return { changed: true as const };
+  },
+});
+
 export const manageAccess = defineOperation({
   name: 'manage_access',
   title: 'Manage access',
@@ -142,6 +175,7 @@ export const manageAccess = defineOperation({
     'Admin only. Manage accounts, roles and project grants. Set `action` to one of: ' +
     'create_account (username, name, email, password, role, is_agent), set_role (username, role), ' +
     'deactivate_account (username), reactivate_account (username), ' +
+    'set_password (username, password: replaces the password of a person who has an email and signs out their browser sessions; their tokens keep working), ' +
     'set_grant (username, project, level: read, write or none), list_accounts (every account with its grants).',
   access: 'admin',
   hints: { readOnly: false, destructive: true, idempotent: false },
@@ -151,7 +185,7 @@ export const manageAccess = defineOperation({
     username: z.string().optional().describe('The account to act on'),
     name: z.string().optional().describe('create_account: display name'),
     email: z.string().optional().describe('create_account: email, required for people who sign in'),
-    password: z.string().optional().describe('create_account: initial password for a person; omit for token-only agent accounts'),
+    password: z.string().optional().describe('create_account: initial password for a person; omit for token-only agent accounts. set_password: the new password, at least 8 characters'),
     role: z.enum(ROLES).optional(),
     is_agent: z.boolean().optional().describe('create_account: show the agent badge'),
     project: projectKeyInput.optional().describe('set_grant: project key'),
@@ -182,6 +216,22 @@ export const manageAccess = defineOperation({
       }
       case 'create_account':
         return { account: publicAccount(await insertAccount(ctx.db, ctx.deps, input)) };
+      case 'set_password': {
+        const target = await findAccount(ctx, input.username);
+        const credentials = requireCredentials(ctx);
+        if (target.auth_user_id) {
+          // Keep the admin's own browser signed in when they set their own password.
+          const keep = target.id === ctx.caller.account.id ? ctx.caller.client.session : undefined;
+          await credentials.setPassword(target.auth_user_id, input.password, keep);
+          return { account: publicAccount(toAccountInfo(target)) };
+        }
+        if (!target.email) {
+          throw new LanesError('validation_failed', 'That account has no email, so it cannot sign in with a password. It works through tokens instead.');
+        }
+        const authUserId = await credentials.createUser({ email: target.email, name: target.name, password: input.password });
+        const row = await ctx.db.updateTable('account').set({ auth_user_id: authUserId }).where('id', '=', target.id).returningAll().executeTakeFirstOrThrow();
+        return { account: publicAccount(toAccountInfo(row)) };
+      }
       case 'set_role': {
         const target = await findAccount(ctx, input.username);
         if (target.id === ctx.caller.account.id) {

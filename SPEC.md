@@ -214,6 +214,8 @@ Every account has one role, set by an admin:
 
 Tokens carry the account's full permissions. They can't be narrowed in v1 (see open questions).
 
+**Passwords.** A person changes their own password with the current one (Account page, `POST /account/password`). An admin can set a new password for any account that has an email (People page, the `set_password` action of `manage_access`); this is how a forgotten password is recovered until email exists. Either way the account's other browser sessions are signed out and its tokens keep working. Changing your own password is not an MCP tool, so that passwords stay out of model context. A "forgot password" link that emails a reset link needs outgoing email and comes with it.
+
 ### 5.5 Attribution
 
 Every activity event records the account, the client (web UI, OAuth client name, or token name), and the time. The UI shows this as "luceus via Claude Code", so delegated agent actions are distinguishable from the person's own.
@@ -262,7 +264,7 @@ The access column shows the minimum needed. `read` and `write` mean a grant at t
 | `archive_task` | write | Archive a task. A manager or admin can restore it. |
 | `restore_task` | manager | Restore an archived task to the bottom of the column it was archived from. |
 | `manage_project` | manager | Create, update, archive, or restore projects, columns, labels, and milestones, and change project settings. |
-| `manage_access` | admin | Create or deactivate accounts, set roles, and set grants. |
+| `manage_access` | admin | Create or deactivate accounts, set roles, set grants, and set a person's password. |
 
 **`blocked_by` rules**
 

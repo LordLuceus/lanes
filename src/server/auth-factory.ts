@@ -39,7 +39,7 @@ export async function migrateAuth(config: AuthConfig): Promise<void> {
   await runMigrations();
 }
 
-/** The core's credentials port: creates an email-and-password sign-in. */
+/** The core's credentials port: email-and-password sign-ins, kept by Better Auth. */
 export function credentialsPort(auth: Auth): NonNullable<Deps['credentials']> {
   return {
     async createUser({ email, name, password }) {
@@ -52,6 +52,21 @@ export function credentialsPort(auth: Auth): NonNullable<Deps['credentials']> {
         password: await ctx.password.hash(password),
       });
       return user.id;
+    },
+    async verifyPassword(authUserId, password) {
+      const ctx = await auth.$context;
+      const hash = (await ctx.internalAdapter.findAccounts(authUserId)).find((a) => a.providerId === 'credential')?.password;
+      return hash ? ctx.password.verify({ hash, password }) : false;
+    },
+    async setPassword(authUserId, password, keepSession) {
+      const ctx = await auth.$context;
+      const hash = await ctx.password.hash(password);
+      const hasCredential = (await ctx.internalAdapter.findAccounts(authUserId)).some((a) => a.providerId === 'credential');
+      if (hasCredential) await ctx.internalAdapter.updatePassword(authUserId, hash);
+      else await ctx.internalAdapter.linkAccount({ userId: authUserId, providerId: 'credential', accountId: authUserId, password: hash });
+      // Anyone holding an old session must sign in again with the new password.
+      const others = (await ctx.internalAdapter.listSessions(authUserId)).map((s) => s.token).filter((t) => t !== keepSession);
+      if (others.length) await ctx.internalAdapter.deleteSessions(others);
     },
   };
 }

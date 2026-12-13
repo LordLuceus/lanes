@@ -85,6 +85,8 @@ LANES_URL=https://your-host LANES_TOKEN=lanes_pat_... node scripts/mcp-stdio.mjs
 | `POST /tasks/:task/restore` | `restore_task` |
 | `GET /accounts`, `POST /accounts`, `PATCH /accounts/:username` | Accounts and roles (admin) |
 | `PUT`, `DELETE /accounts/:username/grants/:project` | Grants (admin) |
+| `POST /accounts/:username/password` | Set a person's password (admin) |
+| `POST /account/password` | Change your own password (`current_password`, `new_password`) |
 | `GET /tokens`, `POST /tokens`, `DELETE /tokens/:id` | Personal access tokens |
 
 Errors use the fixed codes in SPEC §6.4 with the body `{ "error", "message", "current"? }`. `POST` accepts an `Idempotency-Key` header.

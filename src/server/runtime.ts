@@ -17,7 +17,7 @@ export const lanes = createLanes({ db, credentials: credentialsPort(auth) });
 export async function sessionCaller(request: Request): Promise<Caller | null> {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return null;
-  return lanes.callerForAuthUser(session.user.id, { kind: 'web', name: 'web UI' });
+  return lanes.callerForAuthUser(session.user.id, { kind: 'web', name: 'web UI', session: session.session.token });
 }
 
 export const http = createHttp({ lanes, appUrl: env.APP_URL });

@@ -46,6 +46,16 @@ function Account(props: { account: AccountRow; projects: Project[]; isSelf: bool
       `${a().name} ${active ? 'reactivated' : 'deactivated'}.`,
     );
   };
+  const setPassword = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const formEl = e.currentTarget as HTMLFormElement;
+    const password = String(new FormData(formEl).get('password') ?? '');
+    const ok = await report(
+      manageAccess({ action: 'set_password', username: a().username, password }),
+      `Password set for ${a().name}. They have been signed out and must sign in with the new password.`,
+    );
+    if (ok) formEl.reset();
+  };
   const saveGrants = async (e: SubmitEvent) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget as HTMLFormElement);
@@ -72,7 +82,7 @@ function Account(props: { account: AccountRow; projects: Project[]; isSelf: bool
         {props.isSelf ? ' · you' : ''}
       </p>
 
-      <Show when={!props.isSelf} fallback={<p class="mt-3 text-sm text-muted">You can't change your own role or deactivate yourself. Ask another admin.</p>}>
+      <Show when={!props.isSelf} fallback={<p class="mt-3 text-sm text-muted">You can't change your own role or deactivate yourself: ask another admin. Change your own password on the Account page.</p>}>
         <form class="mt-3 flex flex-wrap items-end gap-2" onSubmit={saveRole}>
           <div>
             <label class="label" for={`${id()}-role`}>
@@ -117,6 +127,27 @@ function Account(props: { account: AccountRow; projects: Project[]; isSelf: bool
             </button>
           </form>
         </Show>
+      </Show>
+
+      {/* Only people sign in with a password: that takes an email. Your own is changed on the Account page. */}
+      <Show when={a().email && !props.isSelf}>
+        <details class="mt-4">
+          <summary class="cursor-pointer text-sm font-medium">Set password</summary>
+          <form class="mt-2 flex flex-wrap items-end gap-2" onSubmit={setPassword}>
+            <div>
+              <label class="label" for={`${id()}-password`}>
+                New password (at least 8 characters)
+              </label>
+              <input class="field" id={`${id()}-password`} name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" />
+            </div>
+            <button class="btn" type="submit">
+              Set password
+            </button>
+          </form>
+          <p class="mt-2 text-sm text-muted">
+            This replaces the current password and signs {a().name} out of every browser. Their tokens keep working.
+          </p>
+        </details>
       </Show>
 
       {/* Tokens load on demand: one request per account would slow the whole page. */}

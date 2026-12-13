@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { expectError, makeWorld, type World } from '../../test/harness';
+import { expectError, fakeCredentials, makeWorld, type World } from '../../test/harness';
 
 let w: World;
 beforeEach(async () => {
@@ -89,6 +89,66 @@ describe('accounts and roles', () => {
       ]),
     );
     expect(p.members.find((m: any) => m.username === 'otto')).toBeUndefined();
+  });
+});
+
+describe('passwords', () => {
+  const pw = 'first-password';
+  const person = async () => {
+    await w.run(w.admin, 'manage_access', { action: 'create_account', username: 'pia', name: 'Pia', email: 'pia@example.com', password: pw });
+    return w.lanes.callerFor('pia', { kind: 'web', name: 'web UI', session: 'this-browser' });
+  };
+  const auth = 'auth-pia@example.com';
+
+  it('a person changes their own password with the current one, and other sessions are signed out', async () => {
+    const pia = await person();
+    expect(await w.run(pia, 'change_password', { current_password: pw, new_password: 'second-password' })).toEqual({ changed: true });
+    expect(fakeCredentials.passwords.get(auth)).toBe('second-password');
+    expect(fakeCredentials.signOuts).toEqual([{ user: auth, keepSession: 'this-browser' }]);
+  });
+
+  it('refuses a wrong current password, a short new one, and one that is the same', async () => {
+    const pia = await person();
+    await expectError(w.run(pia, 'change_password', { current_password: 'nope-nope', new_password: 'second-password' }), 'permission_denied', /current password is not correct/);
+    await expectError(w.run(pia, 'change_password', { current_password: pw, new_password: 'short' }), 'validation_failed');
+    await expectError(w.run(pia, 'change_password', { current_password: pw, new_password: pw }), 'validation_failed', /different/);
+    expect(fakeCredentials.passwords.get(auth)).toBe(pw);
+    expect(fakeCredentials.signOuts).toEqual([]);
+  });
+
+  it('an account without a password cannot change one', async () => {
+    await expectError(
+      w.run(w.writer, 'change_password', { current_password: 'whatever-1', new_password: 'second-password' }),
+      'validation_failed',
+      /no password.*admin/,
+    );
+  });
+
+  it("an admin sets another person's password, signing them out everywhere", async () => {
+    await person();
+    const res = await w.run(w.admin, 'manage_access', { action: 'set_password', username: 'pia', password: 'set-by-admin' });
+    expect(res.account).toMatchObject({ username: 'pia' });
+    expect(JSON.stringify(res)).not.toContain('set-by-admin');
+    expect(fakeCredentials.passwords.get(auth)).toBe('set-by-admin');
+    expect(fakeCredentials.signOuts).toEqual([{ user: auth, keepSession: undefined }]);
+  });
+
+  it('setting a password on an account that has an email but no sign-in creates one', async () => {
+    await w.run(w.admin, 'manage_access', { action: 'create_account', username: 'ed', name: 'Ed', email: 'ed@example.com' });
+    await w.run(w.admin, 'manage_access', { action: 'set_password', username: 'ed', password: 'now-can-sign-in' });
+    expect(fakeCredentials.passwords.get('auth-ed@example.com')).toBe('now-can-sign-in');
+    expect((await w.lanes.callerForAuthUser('auth-ed@example.com', { kind: 'web', name: 'web UI' }))?.account.username).toBe('ed');
+  });
+
+  it('needs an email on the account, an existing account, a long enough password, and the admin role', async () => {
+    const set = (who: typeof w.admin, username: string, password = 'long-enough-1') =>
+      w.run(who, 'manage_access', { action: 'set_password', username, password });
+    await expectError(set(w.admin, 'wes'), 'validation_failed', /no email/);
+    await expectError(set(w.admin, 'nobody'), 'not_found');
+    await person();
+    await expectError(set(w.admin, 'pia', 'short'), 'validation_failed');
+    await expectError(set(w.manager, 'pia'), 'permission_denied', /admin role/);
+    expect(fakeCredentials.passwords.get(auth)).toBe(pw);
   });
 });
 

@@ -121,6 +121,11 @@ export async function manageAccess(input: { action: string } & Record<string, un
   return call<unknown>('manage_access', input);
 }
 
+export async function changePassword(input: { current_password: string; new_password: string }) {
+  'use server';
+  return call<{ changed: true }>('change_password', input);
+}
+
 export async function createTask(input: { project: string; title: string; column?: string; blocked_reason?: string }) {
   'use server';
   return call<TaskWriteResult>('create_task', input);

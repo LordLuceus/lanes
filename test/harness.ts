@@ -10,13 +10,31 @@ import { LanesError, type ErrorCode } from '../src/core/errors';
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://lanes@127.0.0.1:5432/lanes_test';
 
+/** Stands in for Better Auth: remembers passwords and who was signed out. */
+export const fakeCredentials = {
+  passwords: new Map<string, string>(),
+  signOuts: [] as { user: string; keepSession: string | undefined }[],
+  async createUser(input: { email: string; name: string; password: string }) {
+    const id = `auth-${input.email}`;
+    this.passwords.set(id, input.password);
+    return id;
+  },
+  async verifyPassword(authUserId: string, password: string) {
+    return this.passwords.get(authUserId) === password;
+  },
+  async setPassword(authUserId: string, password: string, keepSession?: string) {
+    this.passwords.set(authUserId, password);
+    this.signOuts.push({ user: authUserId, keepSession });
+  },
+};
+
 let shared: { db: Db; lanes: Lanes } | undefined;
 
 export async function testLanes(): Promise<{ db: Db; lanes: Lanes }> {
   if (!shared) {
     const { db } = createDb(TEST_DATABASE_URL);
     await migrateToLatest(db);
-    shared = { db, lanes: createLanes({ db }) };
+    shared = { db, lanes: createLanes({ db, credentials: fakeCredentials }) };
   }
   return shared;
 }
@@ -31,6 +49,8 @@ if (!testDbName.endsWith('_test')) {
 export async function resetDb(db: Db): Promise<void> {
   await sql`truncate account, project, board_column, label, task, task_label,
     comment, project_grant, access_token, idempotency_key cascade`.execute(db);
+  fakeCredentials.passwords.clear();
+  fakeCredentials.signOuts.length = 0;
 }
 
 export async function expectError(

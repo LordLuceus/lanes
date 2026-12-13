@@ -92,6 +92,21 @@ describe('REST API', () => {
     expect((await api('manager', 'GET', '/projects')).body.projects).toMatchObject([{ key: 'WEB', archived: false }]);
   });
 
+  it('changes and sets passwords', async () => {
+    const made = await api('admin', 'POST', '/accounts', { username: 'pia', name: 'Pia', email: 'pia@example.com', password: 'first-password' });
+    expect(made.status).toBe(201);
+    const set = await api('admin', 'POST', '/accounts/pia/password', { password: 'set-by-admin' });
+    expect(set.status).toBe(200);
+    expect((await api('manager', 'POST', '/accounts/pia/password', { password: 'set-by-manager' })).status).toBe(403);
+
+    const piaToken = (await w.run(await w.lanes.callerFor('pia', { kind: 'system', name: 'test' }), 'create_token', { name: 'pia' })).token;
+    tokens = { ...tokens, pia: piaToken } as typeof tokens;
+    const wrong = await api('pia' as never, 'POST', '/account/password', { current_password: 'first-password', new_password: 'chosen-by-pia' });
+    expect(wrong.status).toBe(403);
+    const changed = await api('pia' as never, 'POST', '/account/password', { current_password: 'set-by-admin', new_password: 'chosen-by-pia' });
+    expect(changed).toMatchObject({ status: 200, body: { changed: true } });
+  });
+
   it('an Idempotency-Key header makes POSTs safe to retry', async () => {
     const send = () => api('writer', 'POST', '/tasks', { project: 'WEB', title: 'Once' }, { 'idempotency-key': 'abc' });
     expect((await send()).body).toEqual((await send()).body);

@@ -3,7 +3,9 @@ import type { RouteDefinition } from '@solidjs/router';
 import { Show, createMemo } from 'solid-js';
 
 import { Tokens } from '../components/Tokens';
+import { useAnnounce } from '../components/announcer';
 import { getSession, getTokens } from '../lib/api';
+import { changePassword } from '../lib/mutations';
 
 export const route = {
   preload: () => {
@@ -11,6 +13,61 @@ export const route = {
     void getTokens();
   },
 } satisfies RouteDefinition;
+
+function ChangePassword() {
+  const announce = useAnnounce();
+  const submit = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const formEl = e.currentTarget as HTMLFormElement;
+    const form = new FormData(formEl);
+    const next = String(form.get('new') ?? '');
+    if (next !== String(form.get('repeat') ?? '')) {
+      announce('The new password and its repeat are not the same. Nothing was changed.', 'error');
+      formEl.querySelector<HTMLInputElement>('#cp-repeat')?.focus();
+      return;
+    }
+    const res = await changePassword({ current_password: String(form.get('current') ?? ''), new_password: next });
+    if (res.ok) {
+      formEl.reset();
+      announce('Password changed. Other browsers signed in to this account have been signed out.');
+    } else {
+      announce(res.error.message, 'error');
+    }
+  };
+  return (
+    <section class="mt-8">
+      <h2 class="text-lg font-semibold">Password</h2>
+      <p class="mt-1 text-sm text-muted">
+        Changing it signs this account out of other browsers. This browser stays signed in, and tokens keep working.
+      </p>
+      <form class="mt-3 flex max-w-sm flex-col gap-3" onSubmit={submit}>
+        <div>
+          <label class="label" for="cp-current">
+            Current password
+          </label>
+          <input class="field" id="cp-current" name="current" type="password" required autocomplete="current-password" />
+        </div>
+        <div>
+          <label class="label" for="cp-new">
+            New password (at least 8 characters)
+          </label>
+          <input class="field" id="cp-new" name="new" type="password" required minlength="8" maxlength="200" autocomplete="new-password" />
+        </div>
+        <div>
+          <label class="label" for="cp-repeat">
+            Repeat new password
+          </label>
+          <input class="field" id="cp-repeat" name="repeat" type="password" required minlength="8" maxlength="200" autocomplete="new-password" />
+        </div>
+        <div>
+          <button class="btn btn-primary" type="submit">
+            Change password
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
 
 export default function Account() {
   const session = createMemo(() => getSession());
@@ -25,6 +82,7 @@ export default function Account() {
           </p>
         )}
       </Show>
+      <ChangePassword />
       <section class="mt-8">
         <h2 class="text-lg font-semibold">Personal access tokens</h2>
         <p class="mt-1 text-sm text-muted">
