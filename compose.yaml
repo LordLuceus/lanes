@@ -19,7 +19,9 @@ services:
         condition: service_healthy
     # A value marked `:?` is required: compose refuses to start when .env lacks it.
     environment:
-      DATABASE_URL: postgres://lanes:${POSTGRES_PASSWORD:?}@db:5432/lanes
+      # The password is passed separately (PGPASSWORD), so it may contain any characters.
+      DATABASE_URL: postgres://lanes@db:5432/lanes
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       APP_URL: ${APP_URL:?}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
