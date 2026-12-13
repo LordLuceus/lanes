@@ -17,10 +17,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # A value marked `:?` is required: compose refuses to start when .env lacks it.
     environment:
-      DATABASE_URL: postgres://lanes:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/lanes
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
-      APP_URL: ${APP_URL:?Set APP_URL in .env to the public address, e.g. https://lanes.example.com}
+      DATABASE_URL: postgres://lanes:${POSTGRES_PASSWORD:?}@db:5432/lanes
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      APP_URL: ${APP_URL:?}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
     ports:
       - '${LANES_BIND:-127.0.0.1:3000}:3000'
@@ -30,7 +31,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: lanes
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       POSTGRES_DB: lanes
     volumes:
       # All data lives in this named volume. `docker compose down` keeps it;
