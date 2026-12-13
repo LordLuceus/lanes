@@ -93,7 +93,12 @@ describe('REST API', () => {
   });
 
   it('changes and sets passwords', async () => {
-    const made = await api('admin', 'POST', '/accounts', { username: 'pia', name: 'Pia', email: 'pia@example.com', password: 'first-password' });
+    const made = await api('admin', 'POST', '/accounts', {
+      username: 'pia',
+      name: 'Pia',
+      email: 'pia@example.com',
+      password: 'first-password',
+    });
     expect(made.status).toBe(201);
     const set = await api('admin', 'POST', '/accounts/pia/password', { password: 'set-by-admin' });
     expect(set.status).toBe(200);
@@ -101,9 +106,15 @@ describe('REST API', () => {
 
     const piaToken = (await w.run(await w.lanes.callerFor('pia', { kind: 'system', name: 'test' }), 'create_token', { name: 'pia' })).token;
     tokens = { ...tokens, pia: piaToken } as typeof tokens;
-    const wrong = await api('pia' as never, 'POST', '/account/password', { current_password: 'first-password', new_password: 'chosen-by-pia' });
+    const wrong = await api('pia' as never, 'POST', '/account/password', {
+      current_password: 'first-password',
+      new_password: 'chosen-by-pia',
+    });
     expect(wrong.status).toBe(403);
-    const changed = await api('pia' as never, 'POST', '/account/password', { current_password: 'set-by-admin', new_password: 'chosen-by-pia' });
+    const changed = await api('pia' as never, 'POST', '/account/password', {
+      current_password: 'set-by-admin',
+      new_password: 'chosen-by-pia',
+    });
     expect(changed).toMatchObject({ status: 200, body: { changed: true } });
   });
 
@@ -114,7 +125,8 @@ describe('REST API', () => {
   });
 
   it('GET /tasks takes filters and paging from the query string', async () => {
-    for (const t of ['a', 'b', 'c']) await api('writer', 'POST', '/tasks', { project: 'WEB', title: t, priority: t === 'c' ? 'high' : 'low' });
+    for (const t of ['a', 'b', 'c'])
+      await api('writer', 'POST', '/tasks', { project: 'WEB', title: t, priority: t === 'c' ? 'high' : 'low' });
     const page = await api('reader', 'GET', '/tasks?project=WEB&limit=2');
     expect(page.body.tasks).toHaveLength(2);
     const next = await api('reader', 'GET', `/tasks?project=WEB&limit=2&cursor=${page.body.next_cursor}`);
@@ -125,7 +137,10 @@ describe('REST API', () => {
   it('maps error codes to HTTP statuses with the standard error body', async () => {
     await api('writer', 'POST', '/tasks', { project: 'WEB', title: 'T' });
     expect(await api('outsider', 'GET', '/tasks/WEB-1')).toMatchObject({ status: 404, body: { error: 'not_found' } });
-    expect(await api('reader', 'PATCH', '/tasks/WEB-1', { title: 'x' })).toMatchObject({ status: 403, body: { error: 'permission_denied' } });
+    expect(await api('reader', 'PATCH', '/tasks/WEB-1', { title: 'x' })).toMatchObject({
+      status: 403,
+      body: { error: 'permission_denied' },
+    });
     expect(await api('writer', 'POST', '/tasks', { project: 'WEB' })).toMatchObject({ status: 422, body: { error: 'validation_failed' } });
     expect(await api('writer', 'POST', '/tasks', '{not json')).toMatchObject({ status: 400, body: { error: 'validation_failed' } });
     const conflict = await api('writer', 'PATCH', '/tasks/WEB-1', { title: 'x', expected_version: 9 });
@@ -139,9 +154,14 @@ describe('REST API', () => {
     expect((await api('manager', 'GET', '/projects')).body.projects.map((p: any) => p.key)).toEqual(['OPS', 'WEB']);
     expect((await api('manager', 'PATCH', '/projects/OPS', { name: 'Operations' })).body.name).toBe('Operations');
     expect((await api('manager', 'POST', '/projects/OPS/columns', { name: 'QA', category: 'review' })).status).toBe(201);
-    expect((await api('manager', 'PATCH', '/projects/OPS/columns/QA', { wip_limit: 3 })).body.columns.at(-1)).toMatchObject({ name: 'QA', wip_limit: 3 });
+    expect((await api('manager', 'PATCH', '/projects/OPS/columns/QA', { wip_limit: 3 })).body.columns.at(-1)).toMatchObject({
+      name: 'QA',
+      wip_limit: 3,
+    });
     expect((await api('manager', 'DELETE', '/projects/OPS/columns/Ready%20for%20Review')).status).toBe(200);
-    expect((await api('manager', 'POST', '/projects/OPS/labels', { name: 'bug', colour: 'red' })).body.labels).toEqual([{ name: 'bug', colour: 'red' }]);
+    expect((await api('manager', 'POST', '/projects/OPS/labels', { name: 'bug', colour: 'red' })).body.labels).toEqual([
+      { name: 'bug', colour: 'red' },
+    ]);
     expect((await api('manager', 'PATCH', '/projects/OPS/labels/bug', { colour: 'blue' })).body.labels[0].colour).toBe('blue');
     expect((await api('manager', 'DELETE', '/projects/OPS/labels/bug')).body.labels).toEqual([]);
     expect((await api('manager', 'GET', '/projects/OPS/board')).body.columns).toHaveLength(6);
@@ -199,8 +219,19 @@ describe('MCP endpoint', () => {
 
   it('lists the same P1 tool catalogue for every account, with accurate hints', async () => {
     const expected = [
-      'whoami', 'list_projects', 'get_project', 'search_tasks', 'get_task', 'create_task', 'update_task',
-      'move_task', 'add_comment', 'archive_task', 'restore_task', 'manage_project', 'manage_access',
+      'whoami',
+      'list_projects',
+      'get_project',
+      'search_tasks',
+      'get_task',
+      'create_task',
+      'update_task',
+      'move_task',
+      'add_comment',
+      'archive_task',
+      'restore_task',
+      'manage_project',
+      'manage_access',
     ];
     for (const who of ['outsider', 'admin'] as const) {
       const { tools } = await (await connect(who)).listTools();
@@ -220,8 +251,16 @@ describe('MCP endpoint', () => {
     expect(created.isError).toBe(false);
     expect(created.data).toEqual({
       task: {
-        id: 'WEB-1', title: 'From an agent', column: 'Backlog', category: 'backlog', assignee: null,
-        priority: 'none', labels: [], due_date: null, blocked_reason: null, version: 1,
+        id: 'WEB-1',
+        title: 'From an agent',
+        column: 'Backlog',
+        category: 'backlog',
+        assignee: null,
+        priority: 'none',
+        labels: [],
+        due_date: null,
+        blocked_reason: null,
+        version: 1,
       },
       warnings: [],
     });

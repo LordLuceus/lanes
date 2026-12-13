@@ -26,20 +26,17 @@ describe('accounts and roles', () => {
 
   it('creates agent accounts with the is_agent flag', async () => {
     const { account } = await w.run(w.admin, 'manage_access', {
-      action: 'create_account', username: 'triage-bot', name: 'Triage bot', is_agent: true,
+      action: 'create_account',
+      username: 'triage-bot',
+      name: 'Triage bot',
+      is_agent: true,
     });
     expect(account).toMatchObject({ username: 'triage-bot', role: 'member', is_agent: true, active: true });
   });
 
   it('rejects duplicate usernames and bad usernames', async () => {
-    await expectError(
-      w.run(w.admin, 'manage_access', { action: 'create_account', username: 'WES', name: 'dup' }),
-      'conflict',
-    );
-    await expectError(
-      w.run(w.admin, 'manage_access', { action: 'create_account', username: 'has space', name: 'x' }),
-      'validation_failed',
-    );
+    await expectError(w.run(w.admin, 'manage_access', { action: 'create_account', username: 'WES', name: 'dup' }), 'conflict');
+    await expectError(w.run(w.admin, 'manage_access', { action: 'create_account', username: 'has space', name: 'x' }), 'validation_failed');
   });
 
   it('no account can change its own role', async () => {
@@ -95,7 +92,13 @@ describe('accounts and roles', () => {
 describe('passwords', () => {
   const pw = 'first-password';
   const person = async () => {
-    await w.run(w.admin, 'manage_access', { action: 'create_account', username: 'pia', name: 'Pia', email: 'pia@example.com', password: pw });
+    await w.run(w.admin, 'manage_access', {
+      action: 'create_account',
+      username: 'pia',
+      name: 'Pia',
+      email: 'pia@example.com',
+      password: pw,
+    });
     return w.lanes.callerFor('pia', { kind: 'web', name: 'web UI', session: 'this-browser' });
   };
   const auth = 'auth-pia@example.com';
@@ -109,7 +112,11 @@ describe('passwords', () => {
 
   it('refuses a wrong current password, a short new one, and one that is the same', async () => {
     const pia = await person();
-    await expectError(w.run(pia, 'change_password', { current_password: 'nope-nope', new_password: 'second-password' }), 'permission_denied', /current password is not correct/);
+    await expectError(
+      w.run(pia, 'change_password', { current_password: 'nope-nope', new_password: 'second-password' }),
+      'permission_denied',
+      /current password is not correct/,
+    );
     await expectError(w.run(pia, 'change_password', { current_password: pw, new_password: 'short' }), 'validation_failed');
     await expectError(w.run(pia, 'change_password', { current_password: pw, new_password: pw }), 'validation_failed', /different/);
     expect(fakeCredentials.passwords.get(auth)).toBe(pw);
@@ -182,7 +189,11 @@ describe('personal access tokens', () => {
     await w.run(w.writer, 'revoke_token', { id: a.id });
     expect(await w.lanes.resolveToken(a.token)).toBeNull();
     const b = await w.run(w.writer, 'create_token', { name: 'b' });
-    await w.db.updateTable('access_token').set({ expires_at: new Date(Date.now() - 1000) }).where('id', '=', b.id).execute();
+    await w.db
+      .updateTable('access_token')
+      .set({ expires_at: new Date(Date.now() - 1000) })
+      .where('id', '=', b.id)
+      .execute();
     expect(await w.lanes.resolveToken(b.token)).toBeNull();
   });
 

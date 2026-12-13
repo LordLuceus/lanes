@@ -25,19 +25,21 @@ export default function Search() {
     return typeof v === 'string' && v.trim() ? v.trim() : undefined;
   };
   // Server function arguments are JSON, so unset filters are left out rather than sent as undefined.
-  const filters = createMemo<SearchFilters>(() => compact({
-    text: one('text'),
-    project: one('project')?.toUpperCase(),
-    column: one('column'),
-    category: one('category'),
-    assignee: one('assignee'),
-    label: one('label'),
-    priority: one('priority'),
-    // A date picked in the form means "from the start of that day".
-    updated_since: one('updated_since') ? `${one('updated_since')}T00:00:00Z` : undefined,
-    include_archived: one('archived') === '1' ? true : undefined,
-    cursor: one('cursor'),
-  }));
+  const filters = createMemo<SearchFilters>(() =>
+    compact({
+      text: one('text'),
+      project: one('project')?.toUpperCase(),
+      column: one('column'),
+      category: one('category'),
+      assignee: one('assignee'),
+      label: one('label'),
+      priority: one('priority'),
+      // A date picked in the form means "from the start of that day".
+      updated_since: one('updated_since') ? `${one('updated_since')}T00:00:00Z` : undefined,
+      include_archived: one('archived') === '1' ? true : undefined,
+      cursor: one('cursor'),
+    }),
+  );
   const result = createMemo(() => searchTasks(filters()));
   const projectsResult = createMemo(() => getProjects());
   const projects = () => {

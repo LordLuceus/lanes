@@ -9,7 +9,9 @@ import { createAuth, credentialsPort } from './auth-factory';
 import { createHttp } from './http';
 
 const { db } = createDb(env.DATABASE_URL);
-const trustedOrigins = env.TRUSTED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
+const trustedOrigins = env.TRUSTED_ORIGINS.split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 export const auth = createAuth({ db, secret: env.BETTER_AUTH_SECRET, baseURL: env.APP_URL, trustedOrigins });
 export const lanes = createLanes({ db, credentials: credentialsPort(auth) });
 

@@ -1,11 +1,18 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 
-import { assertAccess, projectAccess, projectNotFound, requireProject, requireRole, roleAccess, type ProjectAccess, type ProjectRow } from '../access';
-import { LanesError } from '../errors';
 import {
-  decodeCursor, encodeCursor, nameInput, newProjectKey, pageInput, plural, projectKeyInput,
-} from '../shared';
+  assertAccess,
+  projectAccess,
+  projectNotFound,
+  requireProject,
+  requireRole,
+  roleAccess,
+  type ProjectAccess,
+  type ProjectRow,
+} from '../access';
+import { LanesError } from '../errors';
+import { decodeCursor, encodeCursor, nameInput, newProjectKey, pageInput, plural, projectKeyInput } from '../shared';
 import { CATEGORIES, LABEL_COLOURS, READ, defineOperation, type Category, type Ctx } from '../types';
 
 /** The default board (SPEC §4.1). */
@@ -26,7 +33,11 @@ export async function listColumns(db: Ctx['db'], projectId: string) {
   return db
     .selectFrom('board_column as c')
     .select((eb) => [
-      'c.id', 'c.name', 'c.category', 'c.wip_limit', 'c.position',
+      'c.id',
+      'c.name',
+      'c.category',
+      'c.wip_limit',
+      'c.position',
       eb
         .selectFrom('task as t')
         .select(eb.fn.countAll<string>().as('n'))
@@ -43,8 +54,7 @@ export type ColumnRow = Awaited<ReturnType<typeof listColumns>>[number];
 export async function projectDetail(ctx: Ctx, project: ProjectRow) {
   // Sequential on purpose: inside a transaction all queries share one connection.
   const columns = await listColumns(ctx.db, project.id);
-  const labels = await ctx.db
-    .selectFrom('label').select(['name', 'colour']).where('project_id', '=', project.id).orderBy('name').execute();
+  const labels = await ctx.db.selectFrom('label').select(['name', 'colour']).where('project_id', '=', project.id).orderBy('name').execute();
   const granted = await ctx.db
     .selectFrom('project_grant as g')
     .innerJoin('account as a', 'a.id', 'g.account_id')
@@ -121,8 +131,7 @@ export const listProjects = defineOperation({
 export const getProject = defineOperation({
   name: 'get_project',
   title: 'Get project',
-  description:
-    'Return a project: its columns with categories and WIP limits, labels, settings, and the accounts that have access.',
+  description: 'Return a project: its columns with categories and WIP limits, labels, settings, and the accounts that have access.',
   access: 'read',
   hints: READ,
   mcp: true,
@@ -143,21 +152,51 @@ const colour = z.enum(LABEL_COLOURS);
 
 const actions = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create_project'), key: newProjectKey, name: nameInput, description: z.string().max(10_000).default('') }),
-  z.object({ action: z.literal('update_project'), project: projectKeyInput, name: nameInput.optional(), description: z.string().max(10_000).optional() }),
+  z.object({
+    action: z.literal('update_project'),
+    project: projectKeyInput,
+    name: nameInput.optional(),
+    description: z.string().max(10_000).optional(),
+  }),
   z.object({ action: z.literal('archive_project'), project: projectKeyInput }),
   z.object({ action: z.literal('restore_project'), project: projectKeyInput }),
-  z.object({ action: z.literal('add_column'), project: projectKeyInput, name: columnName, category, wip_limit: wipLimit.optional(), position: position.optional() }),
-  z.object({ action: z.literal('update_column'), project: projectKeyInput, column: columnName, name: columnName.optional(), category: category.optional(), wip_limit: wipLimit.nullable().optional(), position: position.optional() }),
+  z.object({
+    action: z.literal('add_column'),
+    project: projectKeyInput,
+    name: columnName,
+    category,
+    wip_limit: wipLimit.optional(),
+    position: position.optional(),
+  }),
+  z.object({
+    action: z.literal('update_column'),
+    project: projectKeyInput,
+    column: columnName,
+    name: columnName.optional(),
+    category: category.optional(),
+    wip_limit: wipLimit.nullable().optional(),
+    position: position.optional(),
+  }),
   z.object({ action: z.literal('remove_column'), project: projectKeyInput, column: columnName }),
   z.object({ action: z.literal('add_label'), project: projectKeyInput, name: labelName, colour }),
-  z.object({ action: z.literal('update_label'), project: projectKeyInput, label: labelName, name: labelName.optional(), colour: colour.optional() }),
+  z.object({
+    action: z.literal('update_label'),
+    project: projectKeyInput,
+    label: labelName,
+    name: labelName.optional(),
+    colour: colour.optional(),
+  }),
   z.object({ action: z.literal('remove_label'), project: projectKeyInput, label: labelName }),
 ]);
 
 /** Rewrites column positions as 1..n in the given order. */
 async function reorder(ctx: Ctx, ids: string[]) {
   for (const [i, id] of ids.entries()) {
-    await ctx.db.updateTable('board_column').set({ position: i + 1 }).where('id', '=', id).execute();
+    await ctx.db
+      .updateTable('board_column')
+      .set({ position: i + 1 })
+      .where('id', '=', id)
+      .execute();
   }
 }
 
@@ -172,10 +211,7 @@ function findColumn(columns: ColumnRow[], name: string, key: string): ColumnRow 
 function assertRequiredCategories(remaining: { category: string }[]) {
   for (const cat of REQUIRED_CATEGORIES) {
     if (!remaining.some((c) => c.category === cat)) {
-      throw new LanesError(
-        'validation_failed',
-        `A project must keep at least one \`${cat}\` column. Add another \`${cat}\` column first.`,
-      );
+      throw new LanesError('validation_failed', `A project must keep at least one \`${cat}\` column. Add another \`${cat}\` column first.`);
     }
   }
 }
@@ -218,7 +254,10 @@ export const manageProject = defineOperation({
         .returningAll()
         .executeTakeFirst();
       if (!row) {
-        throw new LanesError('conflict', `The key ${input.key} is already used (keys are never reused, even after archiving). Pick another key.`);
+        throw new LanesError(
+          'conflict',
+          `The key ${input.key} is already used (keys are never reused, even after archiving). Pick another key.`,
+        );
       }
       await ctx.db
         .insertInto('board_column')
@@ -270,7 +309,13 @@ export const manageProject = defineOperation({
         }
         const created = await ctx.db
           .insertInto('board_column')
-          .values({ project_id: project.id, name: input.name, category: input.category, wip_limit: input.wip_limit ?? null, position: columns.length + 1 })
+          .values({
+            project_id: project.id,
+            name: input.name,
+            category: input.category,
+            wip_limit: input.wip_limit ?? null,
+            position: columns.length + 1,
+          })
           .returning('id')
           .executeTakeFirstOrThrow();
         const ids = columns.map((c) => c.id);
@@ -350,8 +395,11 @@ export const manageProject = defineOperation({
         }
         if (input.name) {
           const clash = await ctx.db
-            .selectFrom('label').select('id')
-            .where('project_id', '=', project.id).where('name', '=', input.name).where('id', '!=', label.id)
+            .selectFrom('label')
+            .select('id')
+            .where('project_id', '=', project.id)
+            .where('name', '=', input.name)
+            .where('id', '!=', label.id)
             .executeTakeFirst();
           if (clash) throw new LanesError('conflict', `${project.key} already has a label with that name. Pick another name.`);
         }

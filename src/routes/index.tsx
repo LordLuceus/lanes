@@ -100,7 +100,9 @@ export default function Projects() {
     <main id="main" class="mx-auto w-full max-w-4xl p-6">
       <Title>Projects - Lanes</Title>
       <div class="flex items-center justify-between gap-4">
-        <h1 id="projects-heading" tabindex="-1" class="text-2xl font-semibold">Projects</h1>
+        <h1 id="projects-heading" tabindex="-1" class="text-2xl font-semibold">
+          Projects
+        </h1>
         <Show when={session().me?.can.create_projects}>
           <NewProject />
         </Show>
@@ -135,7 +137,9 @@ export default function Projects() {
       </ul>
       <Show when={archived().length}>
         <section class="mt-10">
-          <h2 id="archived-projects" tabindex="-1" class="text-lg font-semibold">Archived projects</h2>
+          <h2 id="archived-projects" tabindex="-1" class="text-lg font-semibold">
+            Archived projects
+          </h2>
           <ul class="mt-3 flex flex-col gap-2">
             <For each={archived()} keyed={(p) => p.key}>
               {(p) => (

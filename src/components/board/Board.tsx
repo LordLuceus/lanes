@@ -9,7 +9,13 @@ import { useAnnounce } from '../announcer';
 import { TaskCard, type Placement } from './TaskCard';
 
 export const CATEGORY_LABEL: Record<string, string> = {
-  backlog: 'Backlog', ready: 'Ready', active: 'Active', blocked: 'Blocked', review: 'Review', done: 'Done', cancelled: 'Cancelled',
+  backlog: 'Backlog',
+  ready: 'Ready',
+  active: 'Active',
+  blocked: 'Blocked',
+  review: 'Review',
+  done: 'Done',
+  cancelled: 'Cancelled',
 };
 
 interface PendingMove {
@@ -51,11 +57,12 @@ function Column(props: {
   return (
     // Columns share the board's width: they shrink to 13rem, so six fit a 1080p screen even with
     // the task panel open, and never grow past 18rem. Phones keep one wide column in view.
-    <section data-column={props.column.name} class="flex max-h-full max-w-72 min-w-[min(18rem,85vw)] flex-1 basis-0 flex-col rounded-lg bg-lane md:min-w-52">
+    <section
+      data-column={props.column.name}
+      class="flex max-h-full max-w-72 min-w-[min(18rem,85vw)] flex-1 basis-0 flex-col rounded-lg bg-lane md:min-w-52"
+    >
       <header class="flex items-baseline justify-between gap-2 px-3 pt-2.5 pb-1.5">
-        <h2 class="min-w-0 font-semibold">
-          {props.column.name}
-        </h2>
+        <h2 class="min-w-0 font-semibold">{props.column.name}</h2>
         <p class="shrink-0 text-xs whitespace-nowrap text-muted">
           {/* One complete phrase for screen readers: adjacent inline fragments lose their spaces. */}
           <span class="sr-only">{summary()}</span>
@@ -101,8 +108,7 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
 
   // Moving a card re-creates its element, so focus is put back on it once the
   // new one exists (and after any menu has finished restoring focus).
-  const focusCard = (id: string) =>
-    setTimeout(() => document.querySelector<HTMLElement>(`[data-card-link="${id}"]`)?.focus(), 60);
+  const focusCard = (id: string) => setTimeout(() => document.querySelector<HTMLElement>(`[data-card-link="${id}"]`)?.focus(), 60);
 
   const runMove = action(function* (task: TaskSummary, column: string, place: Placement, blocked_reason?: string) {
     setColumns((cols) => {
@@ -254,10 +260,7 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
       <p class="sr-only">
         Use the arrow keys to move between cards. Hold Shift with an arrow key to move the focused card, or use its Move menu.
       </p>
-      <div
-        class="relative flex min-h-0 flex-1 items-start gap-3 overflow-auto p-4"
-        onKeyDown={onKeyDown}
-      >
+      <div class="relative flex min-h-0 flex-1 items-start gap-3 overflow-auto p-4" onKeyDown={onKeyDown}>
         <For each={columns}>
           {(column) => (
             <Column

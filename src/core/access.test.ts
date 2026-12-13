@@ -15,40 +15,63 @@ const who = ['outsider', 'reader', 'writer', 'manager', 'admin'] as const;
 
 // [action, op, input, outcome per column of §5.2: none, read, write, manager, admin]
 const matrix: [string, string, unknown, Outcome[]][] = [
-  ['see the project', 'get_project', { project: 'WEB' },
-    ['not_found', 'ok', 'ok', 'ok', 'ok']],
-  ['see a task', 'get_task', { task: 'WEB-1' },
-    ['not_found', 'ok', 'ok', 'ok', 'ok']],
-  ['search tasks in the project', 'search_tasks', { project: 'WEB' },
-    ['not_found', 'ok', 'ok', 'ok', 'ok']],
-  ['create a task', 'create_task', { project: 'WEB', title: 'New' },
-    ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
-  ['edit a task', 'update_task', { task: 'WEB-1', title: 'Edited' },
-    ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
-  ['move a task', 'move_task', { task: 'WEB-1', column: 'Todo' },
-    ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
-  ['comment', 'add_comment', { task: 'WEB-1', body: 'hi' },
-    ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
-  ['archive a task', 'archive_task', { task: 'WEB-1' },
-    ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
-  ['restore a task', 'restore_task', { task: 'WEB-1' },
-    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok']],
-  ['configure columns', 'manage_project', { action: 'add_column', project: 'WEB', name: 'QA', category: 'review' },
-    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok']],
-  ['configure labels', 'manage_project', { action: 'add_label', project: 'WEB', name: 'bug', colour: 'red' },
-    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok']],
-  ['create a project', 'manage_project', { action: 'create_project', key: 'OPS', name: 'Ops' },
-    ['permission_denied', 'permission_denied', 'permission_denied', 'ok', 'ok']],
-  ['archive a project', 'manage_project', { action: 'archive_project', project: 'WEB' },
-    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok']],
-  ['restore a project', 'manage_project', { action: 'restore_project', project: 'WEB' },
-    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok']],
-  ['manage accounts', 'manage_access', { action: 'create_account', username: 'newbie', name: 'New' },
-    ['permission_denied', 'permission_denied', 'permission_denied', 'permission_denied', 'ok']],
-  ['manage grants', 'manage_access', { action: 'set_grant', username: 'otto', project: 'WEB', level: 'read' },
-    ['permission_denied', 'permission_denied', 'permission_denied', 'permission_denied', 'ok']],
-  ['create a token for another account', 'create_token', { name: 'ci', username: 'otto' },
-    ['ok', 'permission_denied', 'permission_denied', 'permission_denied', 'ok']],
+  ['see the project', 'get_project', { project: 'WEB' }, ['not_found', 'ok', 'ok', 'ok', 'ok']],
+  ['see a task', 'get_task', { task: 'WEB-1' }, ['not_found', 'ok', 'ok', 'ok', 'ok']],
+  ['search tasks in the project', 'search_tasks', { project: 'WEB' }, ['not_found', 'ok', 'ok', 'ok', 'ok']],
+  ['create a task', 'create_task', { project: 'WEB', title: 'New' }, ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
+  ['edit a task', 'update_task', { task: 'WEB-1', title: 'Edited' }, ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
+  ['move a task', 'move_task', { task: 'WEB-1', column: 'Todo' }, ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
+  ['comment', 'add_comment', { task: 'WEB-1', body: 'hi' }, ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
+  ['archive a task', 'archive_task', { task: 'WEB-1' }, ['not_found', 'permission_denied', 'ok', 'ok', 'ok']],
+  ['restore a task', 'restore_task', { task: 'WEB-1' }, ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok']],
+  [
+    'configure columns',
+    'manage_project',
+    { action: 'add_column', project: 'WEB', name: 'QA', category: 'review' },
+    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok'],
+  ],
+  [
+    'configure labels',
+    'manage_project',
+    { action: 'add_label', project: 'WEB', name: 'bug', colour: 'red' },
+    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok'],
+  ],
+  [
+    'create a project',
+    'manage_project',
+    { action: 'create_project', key: 'OPS', name: 'Ops' },
+    ['permission_denied', 'permission_denied', 'permission_denied', 'ok', 'ok'],
+  ],
+  [
+    'archive a project',
+    'manage_project',
+    { action: 'archive_project', project: 'WEB' },
+    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok'],
+  ],
+  [
+    'restore a project',
+    'manage_project',
+    { action: 'restore_project', project: 'WEB' },
+    ['not_found', 'permission_denied', 'permission_denied', 'ok', 'ok'],
+  ],
+  [
+    'manage accounts',
+    'manage_access',
+    { action: 'create_account', username: 'newbie', name: 'New' },
+    ['permission_denied', 'permission_denied', 'permission_denied', 'permission_denied', 'ok'],
+  ],
+  [
+    'manage grants',
+    'manage_access',
+    { action: 'set_grant', username: 'otto', project: 'WEB', level: 'read' },
+    ['permission_denied', 'permission_denied', 'permission_denied', 'permission_denied', 'ok'],
+  ],
+  [
+    'create a token for another account',
+    'create_token',
+    { name: 'ci', username: 'otto' },
+    ['ok', 'permission_denied', 'permission_denied', 'permission_denied', 'ok'],
+  ],
 ];
 
 describe('permission matrix (SPEC §5.2)', () => {
@@ -66,11 +89,7 @@ describe('permission matrix (SPEC §5.2)', () => {
 
 describe('enforcement rules (SPEC §5.3)', () => {
   it('permission_denied names the grant the caller would need', async () => {
-    await expectError(
-      w.run(w.reader, 'create_task', { project: 'WEB', title: 'x' }),
-      'permission_denied',
-      /write grant on WEB/,
-    );
+    await expectError(w.run(w.reader, 'create_task', { project: 'WEB', title: 'x' }), 'permission_denied', /write grant on WEB/);
   });
 
   it('permission_denied names the role the caller would need', async () => {
@@ -79,11 +98,7 @@ describe('enforcement rules (SPEC §5.3)', () => {
       'permission_denied',
       /manager or admin role/,
     );
-    await expectError(
-      w.run(w.manager, 'manage_access', { action: 'list_accounts' }),
-      'permission_denied',
-      /admin role/,
-    );
+    await expectError(w.run(w.manager, 'manage_access', { action: 'list_accounts' }), 'permission_denied', /admin role/);
   });
 
   it('inaccessible projects are indistinguishable from missing ones', async () => {

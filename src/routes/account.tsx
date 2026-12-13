@@ -57,7 +57,16 @@ function ChangePassword() {
           <label class="label" for="cp-repeat">
             Repeat new password
           </label>
-          <input class="field" id="cp-repeat" name="repeat" type="password" required minlength="8" maxlength="200" autocomplete="new-password" />
+          <input
+            class="field"
+            id="cp-repeat"
+            name="repeat"
+            type="password"
+            required
+            minlength="8"
+            maxlength="200"
+            autocomplete="new-password"
+          />
         </div>
         <div>
           <button class="btn btn-primary" type="submit">

@@ -144,8 +144,7 @@ function requireCredentials(ctx: Ctx) {
 export const changePassword = defineOperation({
   name: 'change_password',
   title: 'Change password',
-  description:
-    'Change your own sign-in password. Needs the current password. Other browser sessions are signed out; tokens keep working.',
+  description: 'Change your own sign-in password. Needs the current password. Other browser sessions are signed out; tokens keep working.',
   access: 'any',
   hints: { readOnly: false, destructive: false, idempotent: false },
   // Not an MCP tool: passwords should not pass through a model's context.
@@ -155,7 +154,10 @@ export const changePassword = defineOperation({
     const credentials = requireCredentials(ctx);
     const row = await ctx.db.selectFrom('account').select('auth_user_id').where('id', '=', ctx.caller.account.id).executeTakeFirstOrThrow();
     if (!row.auth_user_id) {
-      throw new LanesError('validation_failed', 'This account has no password: it works through tokens. An admin can set one if it has an email.');
+      throw new LanesError(
+        'validation_failed',
+        'This account has no password: it works through tokens. An admin can set one if it has an email.',
+      );
     }
     if (!(await credentials.verifyPassword(row.auth_user_id, input.current_password))) {
       throw new LanesError('permission_denied', 'The current password is not correct. Nothing was changed.');
@@ -185,7 +187,12 @@ export const manageAccess = defineOperation({
     username: z.string().optional().describe('The account to act on'),
     name: z.string().optional().describe('create_account: display name'),
     email: z.string().optional().describe('create_account: email, required for people who sign in'),
-    password: z.string().optional().describe('create_account: initial password for a person; omit for token-only agent accounts. set_password: the new password, at least 8 characters'),
+    password: z
+      .string()
+      .optional()
+      .describe(
+        'create_account: initial password for a person; omit for token-only agent accounts. set_password: the new password, at least 8 characters',
+      ),
     role: z.enum(ROLES).optional(),
     is_agent: z.boolean().optional().describe('create_account: show the agent badge'),
     project: projectKeyInput.optional().describe('set_grant: project key'),
@@ -226,19 +233,32 @@ export const manageAccess = defineOperation({
           return { account: publicAccount(toAccountInfo(target)) };
         }
         if (!target.email) {
-          throw new LanesError('validation_failed', 'That account has no email, so it cannot sign in with a password. It works through tokens instead.');
+          throw new LanesError(
+            'validation_failed',
+            'That account has no email, so it cannot sign in with a password. It works through tokens instead.',
+          );
         }
         const authUserId = await credentials.createUser({ email: target.email, name: target.name, password: input.password });
-        const row = await ctx.db.updateTable('account').set({ auth_user_id: authUserId }).where('id', '=', target.id).returningAll().executeTakeFirstOrThrow();
+        const row = await ctx.db
+          .updateTable('account')
+          .set({ auth_user_id: authUserId })
+          .where('id', '=', target.id)
+          .returningAll()
+          .executeTakeFirstOrThrow();
         return { account: publicAccount(toAccountInfo(row)) };
       }
       case 'set_role': {
         const target = await findAccount(ctx, input.username);
         if (target.id === ctx.caller.account.id) {
-          throw new LanesError('permission_denied', "No account can change its own role. Ask another admin.");
+          throw new LanesError('permission_denied', 'No account can change its own role. Ask another admin.');
         }
         if (target.role === 'admin' && input.role !== 'admin' && target.active) await assertAnotherAdmin(ctx, target.id);
-        const row = await ctx.db.updateTable('account').set({ role: input.role }).where('id', '=', target.id).returningAll().executeTakeFirstOrThrow();
+        const row = await ctx.db
+          .updateTable('account')
+          .set({ role: input.role })
+          .where('id', '=', target.id)
+          .returningAll()
+          .executeTakeFirstOrThrow();
         return { account: publicAccount(toAccountInfo(row)) };
       }
       case 'deactivate_account':
@@ -246,13 +266,21 @@ export const manageAccess = defineOperation({
         const target = await findAccount(ctx, input.username);
         const active = input.action === 'reactivate_account';
         if (!active && target.role === 'admin') await assertAnotherAdmin(ctx, target.id);
-        const row = await ctx.db.updateTable('account').set({ active }).where('id', '=', target.id).returningAll().executeTakeFirstOrThrow();
+        const row = await ctx.db
+          .updateTable('account')
+          .set({ active })
+          .where('id', '=', target.id)
+          .returningAll()
+          .executeTakeFirstOrThrow();
         return { account: publicAccount(toAccountInfo(row)) };
       }
       case 'set_grant': {
         const target = await findAccount(ctx, input.username);
         const project = await ctx.db
-          .selectFrom('project').select(['id', 'key']).where('key', '=', input.project).where('archived_at', 'is', null)
+          .selectFrom('project')
+          .select(['id', 'key'])
+          .where('key', '=', input.project)
+          .where('archived_at', 'is', null)
           .executeTakeFirst();
         if (!project) throw new LanesError('not_found', `Project ${input.project} not found. Use list_projects to see every project.`);
         if (target.role !== 'member') {
@@ -323,7 +351,9 @@ export const createToken = defineOperation({
       warnings:
         target.role === 'member'
           ? []
-          : [`This token carries the full powers of the ${target.role} role. Prefer a dedicated member account with grants where one would do.`],
+          : [
+              `This token carries the full powers of the ${target.role} role. Prefer a dedicated member account with grants where one would do.`,
+            ],
     };
   },
 });
@@ -378,7 +408,12 @@ export const revokeToken = defineOperation({
     if (!row || (row.account_id !== self.id && self.role !== 'admin')) {
       throw new LanesError('not_found', 'Token not found. Use list_tokens to see your tokens.');
     }
-    await ctx.db.updateTable('access_token').set({ revoked_at: new Date() }).where('id', '=', row.id).where('revoked_at', 'is', null).execute();
+    await ctx.db
+      .updateTable('access_token')
+      .set({ revoked_at: new Date() })
+      .where('id', '=', row.id)
+      .where('revoked_at', 'is', null)
+      .execute();
     return { id: row.id, revoked: true as const };
   },
 });

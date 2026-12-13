@@ -80,9 +80,7 @@ export default defineConfig({
             // is stubbed with the same contract (live process.env reads).
             {
               find: 'virtual:solid-env/server',
-              replacement: fileURLToPath(
-                new URL('./vitest-env-server-stub.ts', import.meta.url),
-              ),
+              replacement: fileURLToPath(new URL('./vitest-env-server-stub.ts', import.meta.url)),
             },
           ],
         },

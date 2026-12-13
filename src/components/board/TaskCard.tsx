@@ -22,7 +22,11 @@ export function PriorityBadge(props: { priority: string }) {
       <li
         class={[
           'chip border-line',
-          { 'text-danger': props.priority === 'urgent', 'text-warn': props.priority === 'high', 'text-muted': props.priority === 'low' || props.priority === 'medium' },
+          {
+            'text-danger': props.priority === 'urgent',
+            'text-warn': props.priority === 'high',
+            'text-muted': props.priority === 'low' || props.priority === 'medium',
+          },
         ]}
       >
         <span aria-hidden="true">{PRIORITY_ICON[props.priority]}</span>
@@ -80,10 +84,7 @@ export function TaskCard(props: {
     <li
       ref={el}
       data-task={props.task.id}
-      class={[
-        'card-surface relative p-2.5 text-sm',
-        { 'ring-2 ring-accent': props.selected, 'cursor-grab': props.canWrite },
-      ]}
+      class={['card-surface relative p-2.5 text-sm', { 'ring-2 ring-accent': props.selected, 'cursor-grab': props.canWrite }]}
     >
       <Show when={props.dropBefore}>
         <span aria-hidden="true" class="absolute inset-x-0 -top-1.5 h-1 rounded bg-accent" />

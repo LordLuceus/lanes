@@ -7,8 +7,7 @@ import { createLanes, type Caller, type Lanes } from '../src/core';
 import { createDb, migrateToLatest, type Db } from '../src/core/db/client';
 import { LanesError, type ErrorCode } from '../src/core/errors';
 
-export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://lanes@127.0.0.1:5432/lanes_test';
+export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://lanes@127.0.0.1:5432/lanes_test';
 
 /** Stands in for Better Auth: remembers passwords and who was signed out. */
 export const fakeCredentials = {
@@ -53,11 +52,7 @@ export async function resetDb(db: Db): Promise<void> {
   fakeCredentials.signOuts.length = 0;
 }
 
-export async function expectError(
-  promise: Promise<unknown>,
-  code: ErrorCode,
-  message?: RegExp,
-): Promise<LanesError> {
+export async function expectError(promise: Promise<unknown>, code: ErrorCode, message?: RegExp): Promise<LanesError> {
   const err = await promise.then(
     (v) => {
       throw new Error(`expected ${code}, got success: ${JSON.stringify(v)}`);
@@ -86,8 +81,7 @@ export interface World {
 export async function makeWorld(): Promise<World> {
   const { db, lanes } = await testLanes();
   await resetDb(db);
-  const run = <T = any>(caller: Caller, op: string, input: unknown = {}) =>
-    lanes.execute(caller, op, input) as Promise<T>;
+  const run = <T = any>(caller: Caller, op: string, input: unknown = {}) => lanes.execute(caller, op, input) as Promise<T>;
 
   const admin = await lanes.bootstrapAdmin({ username: 'ada', name: 'Ada', email: 'ada@example.com' });
   const mk = async (username: string, role: string, is_agent = false) => {

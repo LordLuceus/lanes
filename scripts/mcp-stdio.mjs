@@ -39,7 +39,11 @@ async function forward(line) {
     if (!text) return; // notifications are acknowledged with an empty 202
     if (res.headers.get('content-type')?.includes('text/event-stream')) {
       for (const event of text.split(/\r?\n\r?\n/)) {
-        const data = event.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
+        const data = event
+          .split(/\r?\n/)
+          .filter((l) => l.startsWith('data:'))
+          .map((l) => l.slice(5).trim())
+          .join('');
         if (data) write(JSON.parse(data));
       }
       return;

@@ -1,13 +1,6 @@
 // The small fixed set of error codes from SPEC §6.4. Every adapter (MCP,
 // REST, server functions) maps a LanesError to its own wire format.
-export const ERROR_CODES = [
-  'not_found',
-  'permission_denied',
-  'conflict',
-  'validation_failed',
-  'rate_limited',
-  'limit_exceeded',
-] as const;
+export const ERROR_CODES = ['not_found', 'permission_denied', 'conflict', 'validation_failed', 'rate_limited', 'limit_exceeded'] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export class LanesError extends Error {

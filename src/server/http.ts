@@ -4,8 +4,12 @@
 // Browser session cookies are deliberately not accepted here, so another
 // site can never ride a signed-in user's session into these endpoints.
 import {
-  McpServer, createMcpHandler, localhostAllowedOrigins, originValidationResponse,
-  type AuthInfo, type StandardSchemaWithJSON,
+  McpServer,
+  createMcpHandler,
+  localhostAllowedOrigins,
+  originValidationResponse,
+  type AuthInfo,
+  type StandardSchemaWithJSON,
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
@@ -23,7 +27,10 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 
 const unauthenticated = () =>
   json(
-    { error: 'permission_denied', message: 'Send a personal access token as "Authorization: Bearer <token>". Create one on the Account page.' },
+    {
+      error: 'permission_denied',
+      message: 'Send a personal access token as "Authorization: Bearer <token>". Create one on the Account page.',
+    },
     401,
     { 'www-authenticate': 'Bearer realm="lanes"' },
   );
@@ -41,7 +48,8 @@ interface Route {
   input?: (i: { params: Record<string, string>; query: Input; body: Input }) => Input;
 }
 
-const body = (extra: (p: Record<string, string>) => Input = () => ({})): Route['input'] =>
+const body =
+  (extra: (p: Record<string, string>) => Input = () => ({})): Route['input'] =>
   ({ params, body }) => ({ ...body, ...extra(params) });
 
 const ROUTES: Route[] = [
@@ -52,14 +60,51 @@ const ROUTES: Route[] = [
   { method: 'GET', path: '/projects/:project', op: 'get_project', input: ({ params }) => params },
   { method: 'PATCH', path: '/projects/:project', op: 'manage_project', input: body((p) => ({ action: 'update_project', ...p })) },
   { method: 'DELETE', path: '/projects/:project', op: 'manage_project', input: ({ params }) => ({ action: 'archive_project', ...params }) },
-  { method: 'POST', path: '/projects/:project/restore', op: 'manage_project', input: ({ params }) => ({ action: 'restore_project', ...params }) },
+  {
+    method: 'POST',
+    path: '/projects/:project/restore',
+    op: 'manage_project',
+    input: ({ params }) => ({ action: 'restore_project', ...params }),
+  },
   { method: 'GET', path: '/projects/:project/board', op: 'get_board', input: ({ params }) => params },
-  { method: 'POST', path: '/projects/:project/columns', op: 'manage_project', status: 201, input: body((p) => ({ action: 'add_column', ...p })) },
-  { method: 'PATCH', path: '/projects/:project/columns/:column', op: 'manage_project', input: body((p) => ({ action: 'update_column', ...p })) },
-  { method: 'DELETE', path: '/projects/:project/columns/:column', op: 'manage_project', input: ({ params }) => ({ action: 'remove_column', ...params }) },
-  { method: 'POST', path: '/projects/:project/labels', op: 'manage_project', status: 201, input: body((p) => ({ action: 'add_label', ...p })) },
-  { method: 'PATCH', path: '/projects/:project/labels/:label', op: 'manage_project', input: body((p) => ({ action: 'update_label', ...p })) },
-  { method: 'DELETE', path: '/projects/:project/labels/:label', op: 'manage_project', input: ({ params }) => ({ action: 'remove_label', ...params }) },
+  {
+    method: 'POST',
+    path: '/projects/:project/columns',
+    op: 'manage_project',
+    status: 201,
+    input: body((p) => ({ action: 'add_column', ...p })),
+  },
+  {
+    method: 'PATCH',
+    path: '/projects/:project/columns/:column',
+    op: 'manage_project',
+    input: body((p) => ({ action: 'update_column', ...p })),
+  },
+  {
+    method: 'DELETE',
+    path: '/projects/:project/columns/:column',
+    op: 'manage_project',
+    input: ({ params }) => ({ action: 'remove_column', ...params }),
+  },
+  {
+    method: 'POST',
+    path: '/projects/:project/labels',
+    op: 'manage_project',
+    status: 201,
+    input: body((p) => ({ action: 'add_label', ...p })),
+  },
+  {
+    method: 'PATCH',
+    path: '/projects/:project/labels/:label',
+    op: 'manage_project',
+    input: body((p) => ({ action: 'update_label', ...p })),
+  },
+  {
+    method: 'DELETE',
+    path: '/projects/:project/labels/:label',
+    op: 'manage_project',
+    input: ({ params }) => ({ action: 'remove_label', ...params }),
+  },
 
   { method: 'GET', path: '/tasks', op: 'search_tasks', input: ({ query }) => query },
   { method: 'POST', path: '/tasks', op: 'create_task', status: 201, input: body() },
@@ -73,7 +118,9 @@ const ROUTES: Route[] = [
   { method: 'GET', path: '/accounts', op: 'manage_access', input: () => ({ action: 'list_accounts' }) },
   { method: 'POST', path: '/accounts', op: 'manage_access', status: 201, input: body(() => ({ action: 'create_account' })) },
   {
-    method: 'PATCH', path: '/accounts/:username', op: 'manage_access',
+    method: 'PATCH',
+    path: '/accounts/:username',
+    op: 'manage_access',
     input: ({ params, body }) =>
       'active' in body
         ? { action: body.active ? 'reactivate_account' : 'deactivate_account', ...params }
@@ -82,7 +129,12 @@ const ROUTES: Route[] = [
   { method: 'POST', path: '/accounts/:username/password', op: 'manage_access', input: body((p) => ({ action: 'set_password', ...p })) },
   { method: 'POST', path: '/account/password', op: 'change_password', input: body() },
   { method: 'PUT', path: '/accounts/:username/grants/:project', op: 'manage_access', input: body((p) => ({ action: 'set_grant', ...p })) },
-  { method: 'DELETE', path: '/accounts/:username/grants/:project', op: 'manage_access', input: ({ params }) => ({ action: 'set_grant', level: 'none', ...params }) },
+  {
+    method: 'DELETE',
+    path: '/accounts/:username/grants/:project',
+    op: 'manage_access',
+    input: ({ params }) => ({ action: 'set_grant', level: 'none', ...params }),
+  },
 
   { method: 'GET', path: '/tokens', op: 'list_tokens', input: ({ query }) => query },
   { method: 'POST', path: '/tokens', op: 'create_token', status: 201, input: body() },

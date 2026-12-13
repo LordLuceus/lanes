@@ -83,27 +83,72 @@ main:focus-visible {
   background: color-mix(in srgb, var(--c) 14%, transparent);
   color: var(--c);
 }
-.chip[data-colour='grey'] { --c: light-dark(#4b5563, #c3c8d1); }
-.chip[data-colour='red'] { --c: light-dark(#b42318, #ffa095); }
-.chip[data-colour='orange'] { --c: light-dark(#9a4a00, #ffb574); }
-.chip[data-colour='yellow'] { --c: light-dark(#7a5c00, #f0cf62); }
-.chip[data-colour='green'] { --c: light-dark(#17693a, #7fd8a0); }
-.chip[data-colour='teal'] { --c: light-dark(#0c6470, #6fd3df); }
-.chip[data-colour='blue'] { --c: light-dark(#1d4ed8, #94bbff); }
-.chip[data-colour='purple'] { --c: light-dark(#6b3fc4, #c4a8ff); }
-.chip[data-colour='pink'] { --c: light-dark(#a82470, #ff9fd0); }
+.chip[data-colour='grey'] {
+  --c: light-dark(#4b5563, #c3c8d1);
+}
+.chip[data-colour='red'] {
+  --c: light-dark(#b42318, #ffa095);
+}
+.chip[data-colour='orange'] {
+  --c: light-dark(#9a4a00, #ffb574);
+}
+.chip[data-colour='yellow'] {
+  --c: light-dark(#7a5c00, #f0cf62);
+}
+.chip[data-colour='green'] {
+  --c: light-dark(#17693a, #7fd8a0);
+}
+.chip[data-colour='teal'] {
+  --c: light-dark(#0c6470, #6fd3df);
+}
+.chip[data-colour='blue'] {
+  --c: light-dark(#1d4ed8, #94bbff);
+}
+.chip[data-colour='purple'] {
+  --c: light-dark(#6b3fc4, #c4a8ff);
+}
+.chip[data-colour='pink'] {
+  --c: light-dark(#a82470, #ff9fd0);
+}
 
-.prose-lanes :where(p, ul, ol, pre, blockquote, h1, h2, h3) { margin: 0 0 0.6em; }
-.prose-lanes :where(ul) { list-style: disc; padding-left: 1.25em; }
-.prose-lanes :where(ol) { list-style: decimal; padding-left: 1.25em; }
-.prose-lanes :where(h1, h2, h3) { font-weight: 650; }
-.prose-lanes :where(a) { color: var(--color-accent); text-decoration: underline; }
-.prose-lanes :where(code) { background: var(--color-canvas); border-radius: 4px; padding: 0.1em 0.3em; font-size: 0.9em; }
-.prose-lanes :where(pre) { background: var(--color-canvas); border-radius: 6px; padding: 0.6em; overflow-x: auto; }
-.prose-lanes > :last-child { margin-bottom: 0; }
+.prose-lanes :where(p, ul, ol, pre, blockquote, h1, h2, h3) {
+  margin: 0 0 0.6em;
+}
+.prose-lanes :where(ul) {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+.prose-lanes :where(ol) {
+  list-style: decimal;
+  padding-left: 1.25em;
+}
+.prose-lanes :where(h1, h2, h3) {
+  font-weight: 650;
+}
+.prose-lanes :where(a) {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+.prose-lanes :where(code) {
+  background: var(--color-canvas);
+  border-radius: 4px;
+  padding: 0.1em 0.3em;
+  font-size: 0.9em;
+}
+.prose-lanes :where(pre) {
+  background: var(--color-canvas);
+  border-radius: 6px;
+  padding: 0.6em;
+  overflow-x: auto;
+}
+.prose-lanes > :last-child {
+  margin-bottom: 0;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

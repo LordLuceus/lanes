@@ -137,7 +137,12 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
           <label class="label" for="tp-priority">
             Priority
           </label>
-          <select class="field" id="tp-priority" disabled={!canWrite()} onChange={(e) => save({ priority: e.currentTarget.value }, 'priority')}>
+          <select
+            class="field"
+            id="tp-priority"
+            disabled={!canWrite()}
+            onChange={(e) => save({ priority: e.currentTarget.value }, 'priority')}
+          >
             <For each={PRIORITIES}>
               {(p) => (
                 <option value={p} selected={p === props.task.priority}>
@@ -186,7 +191,8 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
       </Show>
       <Show when={props.task.blocked_reason}>
         <p class="rounded border border-warn p-2 text-sm">
-          <strong>Blocked:</strong>{` ${props.task.blocked_reason}`}
+          <strong>Blocked:</strong>
+          {` ${props.task.blocked_reason}`}
         </p>
       </Show>
 
@@ -262,15 +268,15 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
       </section>
 
       <section>
-        <h3 class="label">
-          Comments ({props.task.comments.length})
-        </h3>
+        <h3 class="label">Comments ({props.task.comments.length})</h3>
         <ol class="flex flex-col gap-3">
           <For each={props.task.comments} keyed={(c) => c.id}>
             {(c) => (
               <li class="rounded border border-line p-2.5">
                 <p class="mb-1 text-xs text-muted">
-                  <strong class="text-ink">@{c().author}</strong>{' · '}<time datetime={c().created_at}>{when(c().created_at)}</time>
+                  <strong class="text-ink">@{c().author}</strong>
+                  {' · '}
+                  <time datetime={c().created_at}>{when(c().created_at)}</time>
                 </p>
                 <Markdown text={c().body} />
               </li>
@@ -345,7 +351,14 @@ export function TaskPanel(props: { id: string; board: BoardData; onClose: () => 
             const r = result();
             return r?.ok ? r.data : null;
           })()}
-          fallback={<p role="alert">{(() => { const r = result(); return !r || r.ok ? '' : r.error.message; })()}</p>}
+          fallback={
+            <p role="alert">
+              {(() => {
+                const r = result();
+                return !r || r.ok ? '' : r.error.message;
+              })()}
+            </p>
+          }
         >
           {(task) => <TaskForm task={task()} board={props.board} onClose={props.onClose} />}
         </Show>

@@ -1,15 +1,11 @@
-import { Title } from "@solidjs/meta";
-import {
-  useSearchParams,
-  type RouteDefinition,
-  type RouteProps,
-} from "@solidjs/router";
-import { Show, createMemo } from "solid-js";
+import { Title } from '@solidjs/meta';
+import { useSearchParams, type RouteDefinition, type RouteProps } from '@solidjs/router';
+import { Show, createMemo } from 'solid-js';
 
-import { Board } from "../../../components/board/Board";
+import { Board } from '../../../components/board/Board';
 import { Markdown } from '../../../components/Markdown';
-import { TaskPanel } from "../../../components/board/TaskPanel";
-import { getBoard, getSession } from "../../../lib/api";
+import { TaskPanel } from '../../../components/board/TaskPanel';
+import { getBoard, getSession } from '../../../lib/api';
 
 export const route = {
   preload: ({ params }) => {
@@ -18,22 +14,19 @@ export const route = {
   },
 } satisfies RouteDefinition;
 
-export default function ProjectBoard(props: RouteProps<"/p/:key">) {
+export default function ProjectBoard(props: RouteProps<'/p/:key'>) {
   const [search, setSearch] = useSearchParams();
   const result = createMemo(() => getBoard(props.params.key));
   const board = () => {
     const r = result();
     return r?.ok ? r.data : null;
   };
-  const selected = () =>
-    typeof search.task === "string" ? search.task.toUpperCase() : undefined;
+  const selected = () => (typeof search.task === 'string' ? search.task.toUpperCase() : undefined);
   const close = () => {
     const id = selected();
     setSearch({ task: undefined });
     // Return focus to the card the panel was opened from.
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLElement>(`[data-card-link="${id}"]`)?.focus(),
-    );
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card-link="${id}"]`)?.focus());
   };
 
   return (
@@ -45,10 +38,7 @@ export default function ProjectBoard(props: RouteProps<"/p/:key">) {
           <main id="main" class="p-6">
             <Title>Project not found - Lanes</Title>
             <h1 class="text-xl font-semibold">Project not found</h1>
-            <p class="mt-2 text-muted">
-              This project doesn't exist, or you don't have access to it. An
-              admin can grant access.
-            </p>
+            <p class="mt-2 text-muted">This project doesn't exist, or you don't have access to it. An admin can grant access.</p>
             <p class="mt-2">
               <a class="text-accent underline" href="/">
                 Back to projects
@@ -88,9 +78,7 @@ export default function ProjectBoard(props: RouteProps<"/p/:key">) {
             </div>
             <Board data={data()} selected={selected()} />
           </main>
-          <Show when={selected()}>
-            {(id) => <TaskPanel id={id()} board={data()} onClose={close} />}
-          </Show>
+          <Show when={selected()}>{(id) => <TaskPanel id={id()} board={data()} onClose={close} />}</Show>
         </div>
       )}
     </Show>

@@ -33,7 +33,8 @@ function Header() {
             </Show>
             <span class="flex-1" />
             <a href="/account" class="hover:underline">
-              {`${me().name} `}<span class="text-muted">({me().role})</span>
+              {`${me().name} `}
+              <span class="text-muted">({me().role})</span>
             </a>
             <button type="button" class="btn" onClick={signOut}>
               Sign out

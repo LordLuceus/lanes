@@ -55,12 +55,7 @@ export function decodeCursor<T>(cursor: string, check: (v: unknown) => v is T): 
  * its result; later calls with the same key (same account and operation)
  * return that result without repeating the work. Must run in a transaction.
  */
-export async function idempotent<T>(
-  ctx: Ctx,
-  operation: string,
-  key: string | undefined,
-  work: () => Promise<T>,
-): Promise<T> {
+export async function idempotent<T>(ctx: Ctx, operation: string, key: string | undefined, work: () => Promise<T>): Promise<T> {
   if (!key) return work();
   const scope = { account_id: ctx.caller.account.id, operation, key };
   // A concurrent call with the same key blocks here until the first commits.
@@ -92,7 +87,6 @@ export async function idempotent<T>(
   return JSON.parse(JSON.stringify(result)) as T;
 }
 
-export const isUniqueViolation = (e: unknown) =>
-  typeof e === 'object' && e !== null && (e as { code?: string }).code === '23505';
+export const isUniqueViolation = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === '23505';
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

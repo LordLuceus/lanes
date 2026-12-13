@@ -44,7 +44,10 @@ export function credentialsPort(auth: Auth): NonNullable<Deps['credentials']> {
   return {
     async createUser({ email, name, password }) {
       const ctx = await auth.$context;
-      const user = await ctx.internalAdapter.createUser({ email: email.toLowerCase(), name, emailVerified: true }, { method: 'email-password' });
+      const user = await ctx.internalAdapter.createUser(
+        { email: email.toLowerCase(), name, emailVerified: true },
+        { method: 'email-password' },
+      );
       await ctx.internalAdapter.linkAccount({
         userId: user.id,
         providerId: 'credential',

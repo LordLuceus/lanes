@@ -51,7 +51,12 @@ function Details(props: { project: ProjectDetail }) {
     e.preventDefault();
     const form = new FormData(e.currentTarget as HTMLFormElement);
     void report(
-      manageProject({ action: 'update_project', project: props.project.key, name: text(form, 'name'), description: String(form.get('description') ?? '') }),
+      manageProject({
+        action: 'update_project',
+        project: props.project.key,
+        name: text(form, 'name'),
+        description: String(form.get('description') ?? ''),
+      }),
       'Project details saved.',
     );
   };
@@ -104,7 +109,12 @@ function ColumnRow(props: { project: string; column: Column; position: number; c
   };
   const remove = async () => {
     if (!confirm(`Delete the column "${props.column.name}"?`)) return;
-    if (await report(manageProject({ action: 'remove_column', project: props.project, column: props.column.name }), `Column ${props.column.name} deleted.`)) {
+    if (
+      await report(
+        manageProject({ action: 'remove_column', project: props.project, column: props.column.name }),
+        `Column ${props.column.name} deleted.`,
+      )
+    ) {
       focusHeading('ps-columns');
     }
   };
@@ -186,8 +196,8 @@ function Columns(props: { project: ProjectDetail }) {
         Columns
       </h2>
       <p class="mt-1 text-sm text-muted">
-        Position 1 is the leftmost column. A board always needs a Ready, an Active and a Done column, and only an empty column can be deleted. Leave
-        the WIP limit empty for no limit.
+        Position 1 is the leftmost column. A board always needs a Ready, an Active and a Done column, and only an empty column can be
+        deleted. Leave the WIP limit empty for no limit.
       </p>
       <ol class="mt-3 flex flex-col gap-5">
         <For each={props.project.columns} keyed={false}>
@@ -238,7 +248,12 @@ function LabelRow(props: { project: string; label: Label }) {
   };
   const remove = async () => {
     if (!confirm(`Delete the label "${props.label.name}"? It is removed from every task that has it.`)) return;
-    if (await report(manageProject({ action: 'remove_label', project: props.project, label: props.label.name }), `Label ${props.label.name} deleted.`)) {
+    if (
+      await report(
+        manageProject({ action: 'remove_label', project: props.project, label: props.label.name }),
+        `Label ${props.label.name} deleted.`,
+      )
+    ) {
       focusHeading('ps-labels');
     }
   };
@@ -282,7 +297,12 @@ function Labels(props: { project: ProjectDetail }) {
     const formEl = e.currentTarget as HTMLFormElement;
     const form = new FormData(formEl);
     const name = text(form, 'name');
-    if (await report(manageProject({ action: 'add_label', project: props.project.key, name, colour: text(form, 'colour') }), `Label ${name} added.`)) {
+    if (
+      await report(
+        manageProject({ action: 'add_label', project: props.project.key, name, colour: text(form, 'colour') }),
+        `Label ${name} added.`,
+      )
+    ) {
       formEl.reset();
     }
   };
@@ -334,7 +354,9 @@ function Archive(props: { project: ProjectDetail }) {
   return (
     <section class="mt-10">
       <h2 class="text-lg font-semibold">Archive project</h2>
-      <p class="mt-1 text-sm text-muted">Nothing is deleted, but the project leaves every list. A manager or admin can restore it from the Projects page.</p>
+      <p class="mt-1 text-sm text-muted">
+        Nothing is deleted, but the project leaves every list. A manager or admin can restore it from the Projects page.
+      </p>
       <button class="btn btn-danger mt-3" type="button" onClick={archive}>
         Archive project
       </button>

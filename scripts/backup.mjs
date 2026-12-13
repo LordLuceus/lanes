@@ -40,5 +40,7 @@ if (dump.status !== 0) {
 console.log(`Backed up ${name} to ${file} (${statSync(file).size} bytes).`);
 
 // Prune old backups of this database only.
-const backups = readdirSync(dir).filter((f) => f.startsWith(`${name}-`) && f.endsWith('.dump')).sort();
+const backups = readdirSync(dir)
+  .filter((f) => f.startsWith(`${name}-`) && f.endsWith('.dump'))
+  .sort();
 for (const f of backups.slice(0, -KEEP)) unlinkSync(join(dir, f));

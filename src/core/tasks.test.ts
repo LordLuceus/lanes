@@ -7,8 +7,7 @@ beforeEach(async () => {
   w = await makeWorld();
 });
 
-const create = (input: Record<string, unknown> = {}) =>
-  w.run(w.writer, 'create_task', { project: 'WEB', title: 'A task', ...input });
+const create = (input: Record<string, unknown> = {}) => w.run(w.writer, 'create_task', { project: 'WEB', title: 'A task', ...input });
 const board = async () => {
   const b = await w.run(w.reader, 'get_board', { project: 'WEB' });
   return Object.fromEntries(b.columns.map((c: any) => [c.name, c.tasks.map((t: any) => t.id)]));
@@ -19,8 +18,16 @@ describe('create_task', () => {
   it('returns a compact summary with a human-readable id', async () => {
     const { task, warnings } = await create({ title: 'Ship it' });
     expect(task).toEqual({
-      id: 'WEB-1', title: 'Ship it', column: 'Backlog', category: 'backlog', assignee: null,
-      priority: 'none', labels: [], due_date: null, blocked_reason: null, version: 1,
+      id: 'WEB-1',
+      title: 'Ship it',
+      column: 'Backlog',
+      category: 'backlog',
+      assignee: null,
+      priority: 'none',
+      labels: [],
+      due_date: null,
+      blocked_reason: null,
+      version: 1,
     });
     expect(warnings).toEqual([]);
   });
@@ -45,10 +52,20 @@ describe('create_task', () => {
   it('accepts every optional field', async () => {
     await w.run(w.manager, 'manage_project', { action: 'add_label', project: 'WEB', name: 'bug', colour: 'red' });
     const { task } = await create({
-      description: '# Hello', column: 'Todo', assignee: 'wes', labels: ['bug'], priority: 'high', due_date: '2027-01-31',
+      description: '# Hello',
+      column: 'Todo',
+      assignee: 'wes',
+      labels: ['bug'],
+      priority: 'high',
+      due_date: '2027-01-31',
     });
     expect(task).toMatchObject({
-      column: 'Todo', category: 'ready', assignee: 'wes', labels: ['bug'], priority: 'high', due_date: '2027-01-31',
+      column: 'Todo',
+      category: 'ready',
+      assignee: 'wes',
+      labels: ['bug'],
+      priority: 'high',
+      due_date: '2027-01-31',
     });
     expect((await w.run(w.reader, 'get_task', { task: task.id })).description).toBe('# Hello');
   });
@@ -92,7 +109,11 @@ describe('get_task', () => {
     await w.run(w.writer, 'add_comment', { task: 'WEB-1', body: 'First!' });
     const t = await w.run(w.reader, 'get_task', { task: 'WEB-1' });
     expect(t).toMatchObject({
-      id: 'WEB-1', project: 'WEB', description: 'Body', created_by: 'wes', archived: false,
+      id: 'WEB-1',
+      project: 'WEB',
+      description: 'Body',
+      created_by: 'wes',
+      archived: false,
       comments: [{ author: 'wes', body: 'First!' }],
     });
     expect(t.created_at).toBeTruthy();
@@ -110,7 +131,11 @@ describe('update_task', () => {
   it('patches fields and bumps the version', async () => {
     await create();
     const { task } = await w.run(w.writer, 'update_task', {
-      task: 'WEB-1', title: 'Renamed', priority: 'urgent', assignee: 'wes', due_date: '2027-02-01',
+      task: 'WEB-1',
+      title: 'Renamed',
+      priority: 'urgent',
+      assignee: 'wes',
+      due_date: '2027-02-01',
     });
     expect(task).toMatchObject({ title: 'Renamed', priority: 'urgent', assignee: 'wes', due_date: '2027-02-01', version: 2 });
     const cleared = await w.run(w.writer, 'update_task', { task: 'WEB-1', assignee: null, due_date: null });
@@ -147,17 +172,26 @@ describe('update_task', () => {
 describe('move_task', () => {
   it('moves by column name or by category', async () => {
     await create();
-    expect((await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'In Progress' })).task)
-      .toMatchObject({ column: 'In Progress', category: 'active', version: 2 });
-    expect((await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'review' })).task)
-      .toMatchObject({ column: 'Ready for Review', category: 'review' });
-    expect((await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'done' })).task)
-      .toMatchObject({ column: 'Done', category: 'done' });
+    expect((await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'In Progress' })).task).toMatchObject({
+      column: 'In Progress',
+      category: 'active',
+      version: 2,
+    });
+    expect((await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'review' })).task).toMatchObject({
+      column: 'Ready for Review',
+      category: 'review',
+    });
+    expect((await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'done' })).task).toMatchObject({
+      column: 'Done',
+      category: 'done',
+    });
     await expectError(w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'cancelled' }), 'validation_failed', /column/i);
   });
 
   it('new and moved tasks land at the bottom by default', async () => {
-    await create(); await create(); await create();
+    await create();
+    await create();
+    await create();
     expect(await column('Backlog')).toEqual(['WEB-1', 'WEB-2', 'WEB-3']);
     await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'Todo' });
     await w.run(w.writer, 'move_task', { task: 'WEB-3', column: 'Todo' });
@@ -180,7 +214,8 @@ describe('move_task', () => {
   });
 
   it('ordering survives many inserts at the same spot', async () => {
-    await create(); await create();
+    await create();
+    await create();
     for (let i = 0; i < 80; i++) {
       await w.run(w.writer, 'move_task', { task: i % 2 ? 'WEB-1' : 'WEB-2', column: 'Backlog', position: 'top' });
     }
@@ -205,7 +240,8 @@ describe('move_task', () => {
 
   it('WIP limits are soft: exceeding one succeeds with a warning', async () => {
     await w.run(w.manager, 'manage_project', { action: 'update_column', project: 'WEB', column: 'In Progress', wip_limit: 1 });
-    await create(); await create();
+    await create();
+    await create();
     expect((await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'In Progress' })).warnings).toEqual([]);
     const second = await w.run(w.writer, 'move_task', { task: 'WEB-2', column: 'In Progress' });
     expect(second.task.column).toBe('In Progress');
@@ -217,10 +253,7 @@ describe('move_task', () => {
   it('honours expected_version', async () => {
     await create();
     await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'Todo' });
-    const err = await expectError(
-      w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'Done', expected_version: 1 }),
-      'conflict',
-    );
+    const err = await expectError(w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'Done', expected_version: 1 }), 'conflict');
     expect(err.current).toMatchObject({ column: 'Todo', version: 2 });
   });
 });
@@ -294,8 +327,7 @@ describe('search_tasks', () => {
     await create({ title: 'Write docs', description: 'Explain the login flow', column: 'Todo' });
     await create({ title: 'Deploy', column: 'In Progress', assignee: 'maya', priority: 'high' });
   });
-  const ids = async (filter: Record<string, unknown>) =>
-    (await w.run(w.reader, 'search_tasks', filter)).tasks.map((t: any) => t.id).sort();
+  const ids = async (filter: Record<string, unknown>) => (await w.run(w.reader, 'search_tasks', filter)).tasks.map((t: any) => t.id).sort();
 
   it('filters by column, category, assignee, label, priority and text', async () => {
     expect(await ids({ project: 'WEB', column: 'Todo' })).toEqual(['WEB-2']);
@@ -343,7 +375,8 @@ describe('search_tasks', () => {
 
 describe('get_board', () => {
   it('returns every column with its tasks in order', async () => {
-    await create(); await create({ column: 'Todo' });
+    await create();
+    await create({ column: 'Todo' });
     const b = await w.run(w.reader, 'get_board', { project: 'WEB' });
     expect(b.project).toMatchObject({ key: 'WEB', access: 'read' });
     expect(b.columns.map((c: any) => c.name)).toHaveLength(6);

@@ -5,7 +5,17 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 
 import { LanesError } from './errors';
-import { changePassword, createToken, insertAccount, listTokens, manageAccess, resolveToken, revokeToken, toAccountInfo, whoami } from './operations/accounts';
+import {
+  changePassword,
+  createToken,
+  insertAccount,
+  listTokens,
+  manageAccess,
+  resolveToken,
+  revokeToken,
+  toAccountInfo,
+  whoami,
+} from './operations/accounts';
 import { getProject, listProjects, manageProject } from './operations/projects';
 import { addComment, archiveTask, createTask, getBoard, getTask, moveTask, restoreTask, searchTasks, updateTask } from './operations/tasks';
 import type { Caller, ClientInfo, Deps, Operation } from './types';
@@ -97,8 +107,10 @@ export function createLanes(deps: Deps) {
     /** The caller behind a browser session's auth user, or null. */
     async callerForAuthUser(authUserId: string, client: ClientInfo): Promise<Caller | null> {
       const row = await db
-        .selectFrom('account').selectAll()
-        .where('auth_user_id', '=', authUserId).where('active', '=', true)
+        .selectFrom('account')
+        .selectAll()
+        .where('auth_user_id', '=', authUserId)
+        .where('active', '=', true)
         .executeTakeFirst();
       return row ? { account: toAccountInfo(row), client } : null;
     },

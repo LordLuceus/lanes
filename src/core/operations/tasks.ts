@@ -90,8 +90,7 @@ const splitId = (id: string) => {
   return { key: id.slice(0, i), seq: Number(id.slice(i + 1)) };
 };
 
-const taskNotFound = (id: string) =>
-  new LanesError('not_found', `Task ${id} not found. Use search_tasks to find tasks you can access.`);
+const taskNotFound = (id: string) => new LanesError('not_found', `Task ${id} not found. Use search_tasks to find tasks you can access.`);
 
 /**
  * Loads a task by its display id and checks access to its project. For
@@ -138,8 +137,7 @@ function assertEditable(task: TaskRow, expectedVersion: number | undefined) {
 /** Resolves a column by name, or by category to the first column in it. */
 function resolveColumn(columns: ColumnRow[], ref: string, key: string): ColumnRow {
   const wanted = ref.trim().toLowerCase();
-  const col =
-    columns.find((c) => c.name.toLowerCase() === wanted) ?? columns.find((c) => c.category === wanted);
+  const col = columns.find((c) => c.name.toLowerCase() === wanted) ?? columns.find((c) => c.category === wanted);
   if (!col) {
     throw new LanesError(
       'validation_failed',
@@ -179,7 +177,10 @@ async function setLabels(ctx: Ctx, taskUuid: string, project: { id: string; key:
   }
   await ctx.db.deleteFrom('task_label').where('task_id', '=', taskUuid).execute();
   if (found.length) {
-    await ctx.db.insertInto('task_label').values(found.map((l) => ({ task_id: taskUuid, label_id: l.id }))).execute();
+    await ctx.db
+      .insertInto('task_label')
+      .values(found.map((l) => ({ task_id: taskUuid, label_id: l.id })))
+      .execute();
   }
 }
 
@@ -222,7 +223,11 @@ async function rankIn(ctx: Ctx, column: ColumnRow, moving: string | null, place:
   let pos = compute();
   if (pos === null) {
     for (const [i, t] of rows.entries()) {
-      await ctx.db.updateTable('task').set({ position: i + 1 }).where('id', '=', t.id).execute();
+      await ctx.db
+        .updateTable('task')
+        .set({ position: i + 1 })
+        .where('id', '=', t.id)
+        .execute();
     }
     rows = await load();
     pos = compute()!;
@@ -238,12 +243,15 @@ async function wipWarnings(ctx: Ctx, column: ColumnRow): Promise<string[]> {
     .where('column_id', '=', column.id)
     .where('archived_at', 'is', null)
     .executeTakeFirstOrThrow();
-  return Number(n) > column.wip_limit
-    ? [`WIP limit exceeded in ${column.name}: ${n} of ${column.wip_limit}.`]
-    : [];
+  return Number(n) > column.wip_limit ? [`WIP limit exceeded in ${column.name}: ${n} of ${column.wip_limit}.`] : [];
 }
 
-const blockedReason = z.string().trim().min(1).max(500).describe('Why the task is stalled; required when the column is in the `blocked` category');
+const blockedReason = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .describe('Why the task is stalled; required when the column is in the `blocked` category');
 const needsReason = () =>
   new LanesError('validation_failed', 'blocked_reason: required when moving a task into a `blocked` column. Say why the task is stalled.');
 
@@ -273,7 +281,12 @@ export const createTask = defineOperation({
     priority: priority.optional(),
     due_date: dateInput.optional(),
     blocked_reason: blockedReason.optional(),
-    idempotency_key: z.string().min(1).max(200).optional().describe('Any unique string; repeating a call with the same key returns the first result'),
+    idempotency_key: z
+      .string()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Any unique string; repeating a call with the same key returns the first result'),
   }),
   async handler(ctx, input) {
     const project = await requireProject(ctx, input.project, 'write', 'Creating tasks');
@@ -499,7 +512,11 @@ export const addComment = defineOperation({
         .values({ task_id: task.uuid, author_id: ctx.caller.account.id, body: input.body })
         .returning(['id', 'created_at'])
         .executeTakeFirstOrThrow();
-      await ctx.db.updateTable('task').set({ updated_at: sql`clock_timestamp()` }).where('id', '=', task.uuid).execute();
+      await ctx.db
+        .updateTable('task')
+        .set({ updated_at: sql`clock_timestamp()` })
+        .where('id', '=', task.uuid)
+        .execute();
       return {
         comment: { id: row.id, author: ctx.caller.account.username, body: input.body, created_at: row.created_at.toISOString() },
         task: summary(task),
@@ -508,8 +525,7 @@ export const addComment = defineOperation({
   },
 });
 
-const isSearchCursor = (v: unknown): v is [string, string] =>
-  Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'string');
+const isSearchCursor = (v: unknown): v is [string, string] => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'string');
 
 export const searchTasks = defineOperation({
   name: 'search_tasks',
@@ -548,7 +564,9 @@ export const searchTasks = defineOperation({
     if (input.assignee === 'none') where.push(sql`t.assignee_id is null`);
     else if (input.assignee) where.push(sql`a.username = ${input.assignee === 'me' ? account.username : input.assignee}`);
     if (input.label) {
-      where.push(sql`exists (select 1 from task_label tl join label l on l.id = tl.label_id where tl.task_id = t.id and l.name = ${input.label})`);
+      where.push(
+        sql`exists (select 1 from task_label tl join label l on l.id = tl.label_id where tl.task_id = t.id and l.name = ${input.label})`,
+      );
     }
     if (input.priority) where.push(sql`t.priority = ${input.priority}`);
     if (input.text) {
@@ -587,11 +605,7 @@ export const getBoard = defineOperation({
     const project: ProjectRow = await requireProject(ctx, input.project, 'read', 'Viewing this board');
     const detail = await projectDetail(ctx, project);
     const columns = await listColumns(ctx.db, project.id);
-    const tasks = await selectTasks(
-      ctx.db,
-      sql`t.project_id = ${project.id} and t.archived_at is null`,
-      sql`order by t.position, t.seq`,
-    );
+    const tasks = await selectTasks(ctx.db, sql`t.project_id = ${project.id} and t.archived_at is null`, sql`order by t.position, t.seq`);
     return {
       project: detail,
       columns: columns.map((c) => ({

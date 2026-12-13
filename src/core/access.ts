@@ -15,11 +15,7 @@ export function roleAccess(role: Role): ProjectAccess {
   return role === 'member' ? 'none' : 'manage';
 }
 
-export async function projectAccess(
-  db: Ctx['db'],
-  account: Pick<AccountInfo, 'id' | 'role'>,
-  projectId: string,
-): Promise<ProjectAccess> {
+export async function projectAccess(db: Ctx['db'], account: Pick<AccountInfo, 'id' | 'role'>, projectId: string): Promise<ProjectAccess> {
   const byRole = roleAccess(account.role);
   if (byRole !== 'none') return byRole;
   const grant = await db
@@ -41,32 +37,16 @@ export const projectNotFound = (key: string) =>
  * can't see behaves exactly like one that doesn't exist (SPEC §5.3).
  * `action` completes the sentence "<action> needs ...", e.g. "Creating tasks".
  */
-export async function requireProject(
-  ctx: Ctx,
-  key: string,
-  need: Exclude<ProjectAccess, 'none'>,
-  action: string,
-): Promise<ProjectRow> {
+export async function requireProject(ctx: Ctx, key: string, need: Exclude<ProjectAccess, 'none'>, action: string): Promise<ProjectRow> {
   const k = key.toUpperCase();
-  const row = await ctx.db
-    .selectFrom('project')
-    .selectAll()
-    .where('key', '=', k)
-    .where('archived_at', 'is', null)
-    .executeTakeFirst();
+  const row = await ctx.db.selectFrom('project').selectAll().where('key', '=', k).where('archived_at', 'is', null).executeTakeFirst();
   const access = row ? await projectAccess(ctx.db, ctx.caller.account, row.id) : 'none';
   if (!row || access === 'none') throw projectNotFound(k);
   assertAccess(ctx, access, need, k, action);
   return { ...row, access };
 }
 
-export function assertAccess(
-  ctx: Ctx,
-  have: ProjectAccess,
-  need: Exclude<ProjectAccess, 'none'>,
-  key: string,
-  action: string,
-): void {
+export function assertAccess(ctx: Ctx, have: ProjectAccess, need: Exclude<ProjectAccess, 'none'>, key: string, action: string): void {
   if (atLeast(have, need)) return;
   const role = ctx.caller.account.role;
   if (need === 'manage') {

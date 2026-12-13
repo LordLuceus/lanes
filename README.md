@@ -29,16 +29,16 @@ pnpm dev                   # http://localhost:3000
 
 The first visit shows a setup form that creates the first admin. After that, admins create accounts: there is no public sign-up.
 
-| Script | Purpose |
-|---|---|
-| `pnpm dev` | Dev server with SSR |
-| `pnpm build` / `pnpm start` | Production build and Node server |
-| `pnpm test` | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
-| `pnpm format` / `pnpm format:check` | oxfmt: rewrite files, or only verify them |
-| `pnpm lint` / `pnpm typecheck` | oxlint over the whole repo, and `tsc` |
-| `pnpm check` | Format check, lint and typecheck in one go |
-| `pnpm db:migrate` | Run migrations |
-| `pnpm db:codegen` | Regenerate `src/core/db/types.gen.ts` after a migration |
+| Script                              | Purpose                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| `pnpm dev`                          | Dev server with SSR                                                            |
+| `pnpm build` / `pnpm start`         | Production build and Node server                                               |
+| `pnpm test`                         | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
+| `pnpm format` / `pnpm format:check` | oxfmt: rewrite files, or only verify them                                      |
+| `pnpm lint` / `pnpm typecheck`      | oxlint over the whole repo, and `tsc`                                          |
+| `pnpm check`                        | Format check, lint and typecheck in one go                                     |
+| `pnpm db:migrate`                   | Run migrations                                                                 |
+| `pnpm db:codegen`                   | Regenerate `src/core/db/types.gen.ts` after a migration                        |
 
 Checks run in two places:
 
@@ -77,24 +77,24 @@ LANES_URL=https://your-host LANES_TOKEN=lanes_pat_... node scripts/mcp-stdio.mjs
 
 ## REST API
 
-| Method and path | Operation |
-|---|---|
-| `GET /whoami` | `whoami` |
-| `GET /projects`, `POST /projects` | `list_projects`, create project |
-| `GET`, `PATCH`, `DELETE /projects/:project` | `get_project`, update, archive |
-| `POST /projects/:project/restore` | Restore an archived project (`GET /projects?include_archived=true` lists them) |
-| `GET /projects/:project/board` | Whole board in one read |
-| `POST /projects/:project/columns`, `PATCH`/`DELETE …/columns/:column` | Configure columns |
-| `POST /projects/:project/labels`, `PATCH`/`DELETE …/labels/:label` | Configure labels |
-| `GET /tasks`, `POST /tasks` | `search_tasks` (filters in the query string), `create_task` |
-| `GET`, `PATCH`, `DELETE /tasks/:task` | `get_task`, `update_task`, `archive_task` |
-| `POST /tasks/:task/move`, `POST /tasks/:task/comments` | `move_task`, `add_comment` |
-| `POST /tasks/:task/restore` | `restore_task` |
-| `GET /accounts`, `POST /accounts`, `PATCH /accounts/:username` | Accounts and roles (admin) |
-| `PUT`, `DELETE /accounts/:username/grants/:project` | Grants (admin) |
-| `POST /accounts/:username/password` | Set a person's password (admin) |
-| `POST /account/password` | Change your own password (`current_password`, `new_password`) |
-| `GET /tokens`, `POST /tokens`, `DELETE /tokens/:id` | Personal access tokens |
+| Method and path                                                       | Operation                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `GET /whoami`                                                         | `whoami`                                                                       |
+| `GET /projects`, `POST /projects`                                     | `list_projects`, create project                                                |
+| `GET`, `PATCH`, `DELETE /projects/:project`                           | `get_project`, update, archive                                                 |
+| `POST /projects/:project/restore`                                     | Restore an archived project (`GET /projects?include_archived=true` lists them) |
+| `GET /projects/:project/board`                                        | Whole board in one read                                                        |
+| `POST /projects/:project/columns`, `PATCH`/`DELETE …/columns/:column` | Configure columns                                                              |
+| `POST /projects/:project/labels`, `PATCH`/`DELETE …/labels/:label`    | Configure labels                                                               |
+| `GET /tasks`, `POST /tasks`                                           | `search_tasks` (filters in the query string), `create_task`                    |
+| `GET`, `PATCH`, `DELETE /tasks/:task`                                 | `get_task`, `update_task`, `archive_task`                                      |
+| `POST /tasks/:task/move`, `POST /tasks/:task/comments`                | `move_task`, `add_comment`                                                     |
+| `POST /tasks/:task/restore`                                           | `restore_task`                                                                 |
+| `GET /accounts`, `POST /accounts`, `PATCH /accounts/:username`        | Accounts and roles (admin)                                                     |
+| `PUT`, `DELETE /accounts/:username/grants/:project`                   | Grants (admin)                                                                 |
+| `POST /accounts/:username/password`                                   | Set a person's password (admin)                                                |
+| `POST /account/password`                                              | Change your own password (`current_password`, `new_password`)                  |
+| `GET /tokens`, `POST /tokens`, `DELETE /tokens/:id`                   | Personal access tokens                                                         |
 
 Errors use the fixed codes in SPEC §6.4 with the body `{ "error", "message", "current"? }`. `POST` accepts an `Idempotency-Key` header.
 

@@ -24,10 +24,7 @@ describe('projects', () => {
 
   it('validates and uniquifies project keys', async () => {
     await expectError(mp({ action: 'create_project', key: 'web', name: 'x', project: undefined }), 'validation_failed');
-    await expectError(
-      w.run(w.manager, 'manage_project', { action: 'create_project', key: 'WEB', name: 'Again' }),
-      'conflict',
-    );
+    await expectError(w.run(w.manager, 'manage_project', { action: 'create_project', key: 'WEB', name: 'Again' }), 'conflict');
   });
 
   it('updates name and description', async () => {
@@ -45,7 +42,11 @@ describe('projects', () => {
       { key: 'WEB', name: 'Website', access: 'manage', archived: true },
     ]);
     expect((await w.run(w.writer, 'list_projects', { include_archived: true })).projects).toEqual([]);
-    await expectError(w.run(w.writer, 'manage_project', { action: 'restore_project', project: 'WEB' }), 'permission_denied', /manager or admin/);
+    await expectError(
+      w.run(w.writer, 'manage_project', { action: 'restore_project', project: 'WEB' }),
+      'permission_denied',
+      /manager or admin/,
+    );
     await expectError(w.run(w.outsider, 'manage_project', { action: 'restore_project', project: 'WEB' }), 'not_found');
 
     const restored = await mp({ action: 'restore_project' });
@@ -64,10 +65,7 @@ describe('projects', () => {
     expect((await w.run(w.manager, 'list_projects')).projects).toEqual([]);
     await expectError(w.run(w.manager, 'get_project', { project: 'WEB' }), 'not_found');
     // The key is never reused.
-    await expectError(
-      w.run(w.manager, 'manage_project', { action: 'create_project', key: 'WEB', name: 'Again' }),
-      'conflict',
-    );
+    await expectError(w.run(w.manager, 'manage_project', { action: 'create_project', key: 'WEB', name: 'Again' }), 'conflict');
   });
 
   it('list_projects paginates with a cursor', async () => {
@@ -86,9 +84,7 @@ describe('columns', () => {
   it('adds a column at a position, with a category and WIP limit', async () => {
     await mp({ action: 'add_column', name: 'QA', category: 'review', wip_limit: 2, position: 2 });
     const c = await cols();
-    expect(c.map((x: any) => x.name)).toEqual(
-      ['Backlog', 'QA', 'Todo', 'In Progress', 'Blocked', 'Ready for Review', 'Done'],
-    );
+    expect(c.map((x: any) => x.name)).toEqual(['Backlog', 'QA', 'Todo', 'In Progress', 'Blocked', 'Ready for Review', 'Done']);
     expect(c[1]).toMatchObject({ name: 'QA', category: 'review', wip_limit: 2, task_count: 0 });
   });
 
@@ -112,11 +108,7 @@ describe('columns', () => {
     for (const name of ['Todo', 'In Progress', 'Done']) {
       await expectError(mp({ action: 'remove_column', column: name }), 'validation_failed', /at least one/);
     }
-    await expectError(
-      mp({ action: 'update_column', column: 'Done', category: 'cancelled' }),
-      'validation_failed',
-      /at least one `done`/,
-    );
+    await expectError(mp({ action: 'update_column', column: 'Done', category: 'cancelled' }), 'validation_failed', /at least one `done`/);
     // With a second done column, the first can go.
     await mp({ action: 'add_column', name: 'Shipped', category: 'done' });
     await mp({ action: 'remove_column', column: 'Done' });

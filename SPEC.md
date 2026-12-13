@@ -10,6 +10,7 @@ Lanes is a Kanban project management tool in which AI agents are first-class use
 ## 2. Goals and non-goals
 
 **Goals**
+
 - Provide standard Kanban features: projects, customisable columns, tasks, assignment, review, labels, subtasks, dependencies, milestones, comments, attachments, and activity history.
 - Give agents full feature parity through MCP. Nothing is UI-only.
 - Use one identity and permission model for humans and agents.
@@ -17,6 +18,7 @@ Lanes is a Kanban project management tool in which AI agents are first-class use
 - Make agent work safe: retries don't duplicate, mistakes are reversible, and every change is attributed.
 
 **Non-goals (v1)**
+
 - Running or hosting agents. Lanes is the board, not the agent runtime.
 - A separate agent permission system or per-task ACLs.
 - Sprints, time tracking, Gantt charts, or custom fields. Milestones have no capacity, velocity, or automatic rollover.
@@ -34,33 +36,33 @@ Lanes is a Kanban project management tool in which AI agents are first-class use
 
 ## 4. Data model
 
-| Entity | Notes |
-|---|---|
-| Account | A human or agent identity with a role of `admin`, `manager`, or `member`. |
-| Project | Has a short key (`WEB`), a name, a description, and settings. |
-| Column | Belongs to a project. Has a name, position, category, and optional WIP limit. |
-| Task | Belongs to a project and sits in exactly one column. |
-| Label | Belongs to a project. Has a name and a colour. |
-| Milestone | Belongs to a project. Groups tasks towards a target. |
-| Dependency | A directed link: task A blocks task B. |
-| Comment | Markdown, attached to a task, with `@mentions`. |
-| Attachment | A file attached to a task or a project. |
-| Grant | Gives one member account `read` or `write` on one project. |
-| Activity event | An immutable record of one change. |
+| Entity         | Notes                                                                         |
+| -------------- | ----------------------------------------------------------------------------- |
+| Account        | A human or agent identity with a role of `admin`, `manager`, or `member`.     |
+| Project        | Has a short key (`WEB`), a name, a description, and settings.                 |
+| Column         | Belongs to a project. Has a name, position, category, and optional WIP limit. |
+| Task           | Belongs to a project and sits in exactly one column.                          |
+| Label          | Belongs to a project. Has a name and a colour.                                |
+| Milestone      | Belongs to a project. Groups tasks towards a target.                          |
+| Dependency     | A directed link: task A blocks task B.                                        |
+| Comment        | Markdown, attached to a task, with `@mentions`.                               |
+| Attachment     | A file attached to a task or a project.                                       |
+| Grant          | Gives one member account `read` or `write` on one project.                    |
+| Activity event | An immutable record of one change.                                            |
 
 ### 4.1 Columns and categories
 
 Managers and admins can add, rename, reorder, and remove columns per project. Each column has one category:
 
-| Category | Meaning | Default column |
-|---|---|---|
-| `backlog` | Not yet planned | Backlog |
-| `ready` | Planned and available to start | Todo |
-| `active` | Being worked on | In Progress |
-| `blocked` | Stalled for a stated reason | Blocked |
-| `review` | Work finished, awaiting review | Ready for Review |
-| `done` | Completed | Done |
-| `cancelled` | Will not be done | (none) |
+| Category    | Meaning                        | Default column   |
+| ----------- | ------------------------------ | ---------------- |
+| `backlog`   | Not yet planned                | Backlog          |
+| `ready`     | Planned and available to start | Todo             |
+| `active`    | Being worked on                | In Progress      |
+| `blocked`   | Stalled for a stated reason    | Blocked          |
+| `review`    | Work finished, awaiting review | Ready for Review |
+| `done`      | Completed                      | Done             |
+| `cancelled` | Will not be done               | (none)           |
 
 - The default board order is Backlog, Todo, In Progress, Blocked, Ready for Review, Done.
 - A project must have at least one `ready`, one `active`, and one `done` column. A `review` column is optional and can be removed.
@@ -70,21 +72,21 @@ Managers and admins can add, rename, reorder, and remove columns per project. Ea
 
 ### 4.2 Tasks
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | string | Project key plus sequence number, e.g. `WEB-142`. Never reused. |
-| `title` | string | Required, up to 200 characters. |
-| `description` | Markdown | Optional. |
-| `column` | reference | Required. Defaults to the first `backlog` column, or the first `ready` column if the project has none. |
-| `position` | rank | Fractional ordering within the column. |
-| `assignee` | account | Zero or one. Must have write access to the project, by grant or by role. |
-| `reviewer` | account | Zero or one. Must have write access to the project and can't be the assignee. See 4.7. |
-| `labels` | list | Zero or more from the project's labels. |
-| `milestone` | reference | Zero or one from the project's milestones. |
-| `priority` | enum | `none`, `low`, `medium`, `high`, `urgent`. |
-| `due_date` | date | Optional. |
-| `parent` | task | Set on subtasks only. |
-| `version` | integer | Incremented on every change. |
+| Field         | Type      | Notes                                                                                                  |
+| ------------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `id`          | string    | Project key plus sequence number, e.g. `WEB-142`. Never reused.                                        |
+| `title`       | string    | Required, up to 200 characters.                                                                        |
+| `description` | Markdown  | Optional.                                                                                              |
+| `column`      | reference | Required. Defaults to the first `backlog` column, or the first `ready` column if the project has none. |
+| `position`    | rank      | Fractional ordering within the column.                                                                 |
+| `assignee`    | account   | Zero or one. Must have write access to the project, by grant or by role.                               |
+| `reviewer`    | account   | Zero or one. Must have write access to the project and can't be the assignee. See 4.7.                 |
+| `labels`      | list      | Zero or more from the project's labels.                                                                |
+| `milestone`   | reference | Zero or one from the project's milestones.                                                             |
+| `priority`    | enum      | `none`, `low`, `medium`, `high`, `urgent`.                                                             |
+| `due_date`    | date      | Optional.                                                                                              |
+| `parent`      | task      | Set on subtasks only.                                                                                  |
+| `version`     | integer   | Incremented on every change.                                                                           |
 
 ### 4.3 Subtasks
 
@@ -173,21 +175,21 @@ Every account has one role, set by an admin:
 - **Manager:** full access to every project and its configuration, but no access to accounts, roles, grants, or other accounts' tokens.
 - **Member:** no access by default. An admin grants `read` or `write` per project.
 
-| Action | Member, no grant | Member, read | Member, write | Manager | Admin |
-|---|---|---|---|---|---|
-| See the project: tasks, comments, activity, milestones, and who holds grants | no | yes | yes | yes | yes |
-| List and download attachments | no | yes | yes | yes | yes |
-| Create, edit, move, and archive tasks and subtasks | no | no | yes | yes | yes |
-| Comment, assign, set reviewer, apply labels, set milestone, edit dependencies | no | no | yes | yes | yes |
-| Add or remove task attachments | no | no | yes | yes | yes |
-| Configure columns, labels, milestones, and project settings | no | no | no | yes | yes |
-| Add or remove project-level attachments | no | no | no | yes | yes |
-| Create and archive projects | no | no | no | yes | yes |
-| Restore archived tasks and projects, and removed attachments | no | no | no | yes | yes |
-| Permanently delete archived items and attachments | no | no | no | no | yes |
-| Manage accounts, roles, and grants | no | no | no | no | yes |
-| Create or revoke tokens for other accounts | no | no | no | no | yes |
-| View the instance audit log | no | no | no | no | yes |
+| Action                                                                        | Member, no grant | Member, read | Member, write | Manager | Admin |
+| ----------------------------------------------------------------------------- | ---------------- | ------------ | ------------- | ------- | ----- |
+| See the project: tasks, comments, activity, milestones, and who holds grants  | no               | yes          | yes           | yes     | yes   |
+| List and download attachments                                                 | no               | yes          | yes           | yes     | yes   |
+| Create, edit, move, and archive tasks and subtasks                            | no               | no           | yes           | yes     | yes   |
+| Comment, assign, set reviewer, apply labels, set milestone, edit dependencies | no               | no           | yes           | yes     | yes   |
+| Add or remove task attachments                                                | no               | no           | yes           | yes     | yes   |
+| Configure columns, labels, milestones, and project settings                   | no               | no           | no            | yes     | yes   |
+| Add or remove project-level attachments                                       | no               | no           | no            | yes     | yes   |
+| Create and archive projects                                                   | no               | no           | no            | yes     | yes   |
+| Restore archived tasks and projects, and removed attachments                  | no               | no           | no            | yes     | yes   |
+| Permanently delete archived items and attachments                             | no               | no           | no            | no      | yes   |
+| Manage accounts, roles, and grants                                            | no               | no           | no            | no      | yes   |
+| Create or revoke tokens for other accounts                                    | no               | no           | no            | no      | yes   |
+| View the instance audit log                                                   | no               | no           | no            | no      | yes   |
 
 - **Managers don't need grants.** Their role gives access to all projects. A manager demoted to member keeps only the explicit grants an admin has given them.
 - **Permanent deletion is admin-only.** It is the one irreversible action.
@@ -206,11 +208,11 @@ Every account has one role, set by an admin:
 
 ### 5.4 Authentication
 
-| Method | Used by | Details |
-|---|---|---|
-| Browser session | Humans in the web UI | Email and password, or OIDC single sign-on. |
-| OAuth 2.1 | Agents on a delegated account | The user approves the MCP client in a browser. |
-| Personal access token | Headless agents | Created by the account owner or an admin, shown once, stored hashed, revocable, 90-day default expiry. |
+| Method                | Used by                       | Details                                                                                                |
+| --------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Browser session       | Humans in the web UI          | Email and password, or OIDC single sign-on.                                                            |
+| OAuth 2.1             | Agents on a delegated account | The user approves the MCP client in a browser.                                                         |
+| Personal access token | Headless agents               | Created by the account owner or an admin, shown once, stored hashed, revocable, 90-day default expiry. |
 
 Tokens carry the account's full permissions. They can't be narrowed in v1 (see open questions).
 
@@ -243,28 +245,28 @@ Every activity event records the account, the client (web UI, OAuth client name,
 
 The access column shows the minimum needed. `read` and `write` mean a grant at that level or a higher role, and `manager` means manager or admin.
 
-| Tool | Access | Purpose |
-|---|---|---|
-| `whoami` | any | Return the account, its role, and its access to each project. |
-| `list_projects` | read | List accessible projects. |
-| `get_project` | read | Return columns with categories, labels, milestones with progress, members, settings, and project-level attachment metadata. |
-| `search_tasks` | read | Filter by project, column, category, assignee, reviewer, label, milestone, priority, blocked state, text, or updated-since. |
-| `get_task` | read | Return the full task: description, reviewer, subtasks, dependencies, recent comments, and attachment metadata. |
-| `next_tasks` | read | Return unblocked tasks in `ready` columns, assigned to the caller or unassigned, ordered by priority then position. Accepts a `milestone` filter. |
-| `get_updates` | read | Return activity since a cursor, optionally limited to events that involve the caller: assigned, mentioned, review requested, review outcome, or a blocker cleared. |
-| `get_attachment` | read | Return an attachment's content or a download link. |
-| `create_task` | write | Create a task, optionally with `reviewer`, `milestone`, `blocked_by`, and a `subtasks` array. Accepts `idempotency_key`. |
-| `update_task` | write | Patch title, description, assignee, reviewer, labels, milestone, priority, or due date. Accepts `expected_version`. |
-| `move_task` | write | Move to a column (by name or category) and position. Takes `blocked_reason` for `blocked` columns and an optional `reviewer` for `review` columns. |
-| `claim_task` | write | Atomically assign the task to the caller and move it to the first `active` column. Fails with `conflict` if someone else holds it. |
-| `add_comment` | write | Add a Markdown comment. Accepts `idempotency_key`. |
-| `set_dependencies` | write | Add or remove blockers on an existing task. |
-| `add_attachment` | write | Attach a file to a task. Attaching to a project needs manager. |
-| `remove_attachment` | write | Soft-delete a task attachment. Project-level attachments need manager. |
-| `archive_task` | write | Archive a task. A manager or admin can restore it. |
-| `restore_task` | manager | Restore an archived task to the bottom of the column it was archived from. |
-| `manage_project` | manager | Create, update, archive, or restore projects, columns, labels, and milestones, and change project settings. |
-| `manage_access` | admin | Create or deactivate accounts, set roles, set grants, and set a person's password. |
+| Tool                | Access  | Purpose                                                                                                                                                            |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `whoami`            | any     | Return the account, its role, and its access to each project.                                                                                                      |
+| `list_projects`     | read    | List accessible projects.                                                                                                                                          |
+| `get_project`       | read    | Return columns with categories, labels, milestones with progress, members, settings, and project-level attachment metadata.                                        |
+| `search_tasks`      | read    | Filter by project, column, category, assignee, reviewer, label, milestone, priority, blocked state, text, or updated-since.                                        |
+| `get_task`          | read    | Return the full task: description, reviewer, subtasks, dependencies, recent comments, and attachment metadata.                                                     |
+| `next_tasks`        | read    | Return unblocked tasks in `ready` columns, assigned to the caller or unassigned, ordered by priority then position. Accepts a `milestone` filter.                  |
+| `get_updates`       | read    | Return activity since a cursor, optionally limited to events that involve the caller: assigned, mentioned, review requested, review outcome, or a blocker cleared. |
+| `get_attachment`    | read    | Return an attachment's content or a download link.                                                                                                                 |
+| `create_task`       | write   | Create a task, optionally with `reviewer`, `milestone`, `blocked_by`, and a `subtasks` array. Accepts `idempotency_key`.                                           |
+| `update_task`       | write   | Patch title, description, assignee, reviewer, labels, milestone, priority, or due date. Accepts `expected_version`.                                                |
+| `move_task`         | write   | Move to a column (by name or category) and position. Takes `blocked_reason` for `blocked` columns and an optional `reviewer` for `review` columns.                 |
+| `claim_task`        | write   | Atomically assign the task to the caller and move it to the first `active` column. Fails with `conflict` if someone else holds it.                                 |
+| `add_comment`       | write   | Add a Markdown comment. Accepts `idempotency_key`.                                                                                                                 |
+| `set_dependencies`  | write   | Add or remove blockers on an existing task.                                                                                                                        |
+| `add_attachment`    | write   | Attach a file to a task. Attaching to a project needs manager.                                                                                                     |
+| `remove_attachment` | write   | Soft-delete a task attachment. Project-level attachments need manager.                                                                                             |
+| `archive_task`      | write   | Archive a task. A manager or admin can restore it.                                                                                                                 |
+| `restore_task`      | manager | Restore an archived task to the bottom of the column it was archived from.                                                                                         |
+| `manage_project`    | manager | Create, update, archive, or restore projects, columns, labels, and milestones, and change project settings.                                                        |
+| `manage_access`     | admin   | Create or deactivate accounts, set roles, set grants, and set a person's password.                                                                                 |
 
 **`blocked_by` rules**
 
@@ -337,12 +339,12 @@ Errors use a small fixed set of codes: `not_found`, `permission_denied`, `confli
 
 ### 7.1 Notifications
 
-| Event | Who is notified |
-|---|---|
-| A task is assigned | The new assignee |
-| An account is mentioned in a comment | The mentioned account |
-| A task enters a `review` column with a reviewer set, or its reviewer is set or changed while it is there | The reviewer |
-| A task leaves a `review` column | The assignee, with the outcome: approved if it moved to `done`, sent back otherwise |
+| Event                                                                                                    | Who is notified                                                                     |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A task is assigned                                                                                       | The new assignee                                                                    |
+| An account is mentioned in a comment                                                                     | The mentioned account                                                               |
+| A task enters a `review` column with a reviewer set, or its reviewer is set or changed while it is there | The reviewer                                                                        |
+| A task leaves a `review` column                                                                          | The assignee, with the outcome: approved if it moved to `done`, sent back otherwise |
 
 - No account is notified of its own action.
 - Each notification goes to the account's in-app inbox, and by email if the account has opted in.
@@ -380,15 +382,15 @@ The target is WCAG 2.2 AA, verified by automated checks in CI and manual testing
 
 ## 10. Performance
 
-| Measure | Target |
-|---|---|
-| Server function and REST reads, server-side p95 | under 100 ms |
-| Server function and REST writes, server-side p95 | under 200 ms |
-| MCP tool call, p95 | under 300 ms |
-| Board with 1,000 cards, time to interactive | under 1.5 s on a mid-range laptop |
-| UI response to a drag or edit | under 100 ms (optimistic update, rolled back on failure) |
-| Change visible to other clients | under 1 s |
-| Initial JavaScript, compressed | under 200 KB |
+| Measure                                          | Target                                                   |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| Server function and REST reads, server-side p95  | under 100 ms                                             |
+| Server function and REST writes, server-side p95 | under 200 ms                                             |
+| MCP tool call, p95                               | under 300 ms                                             |
+| Board with 1,000 cards, time to interactive      | under 1.5 s on a mid-range laptop                        |
+| UI response to a drag or edit                    | under 100 ms (optimistic update, rolled back on failure) |
+| Change visible to other clients                  | under 1 s                                                |
+| Initial JavaScript, compressed                   | under 200 KB                                             |
 
 - The sizing assumption for v1 is 200 accounts, 100 projects, and 100,000 tasks per instance.
 - Long columns are virtualised.
@@ -410,12 +412,12 @@ The target is WCAG 2.2 AA, verified by automated checks in CI and manual testing
 
 ## 12. Delivery plan
 
-| Phase | Scope |
-|---|---|
-| P1: Core | Data model including the `review` category, the three roles and grants, server functions and REST API, MCP read and write tools, basic board and task panel. |
+| Phase            | Scope                                                                                                                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1: Core         | Data model including the `review` category, the three roles and grants, server functions and REST API, MCP read and write tools, basic board and task panel.                                                     |
 | P2: Coordination | Dependencies with `blocked_by`, subtasks, milestones, the reviewer field, the self-approval setting, notifications and inbox, `claim_task`, `next_tasks`, `get_updates`, live updates, activity and attribution. |
-| P3: Hardening | Attachments, accessibility audit, performance targets met, Projects and Access areas, OAuth flow, rate limits, audit log. |
-| v1.1 | Webhooks, import from Trello, Jira, and Linear, SSO polish. |
+| P3: Hardening    | Attachments, accessibility audit, performance targets met, Projects and Access areas, OAuth flow, rate limits, audit log.                                                                                        |
+| v1.1             | Webhooks, import from Trello, Jira, and Linear, SSO polish.                                                                                                                                                      |
 
 ## 13. Open questions
 
@@ -438,22 +440,22 @@ The target is WCAG 2.2 AA, verified by automated checks in CI and manual testing
 
 Lanes is one TypeScript application on Node. A single deployable serves the web UI, server functions, REST API, auth endpoints, and `/mcp`.
 
-| Layer | Choice | Notes |
-|---|---|---|
-| Runtime | Node, current LTS | Solid's build can emit a ready-made Node server, and Better Auth ships its client-metadata fetcher for Node only. |
-| App framework | Solid 2.0 with `@solidjs/vite-plugin` start mode | Provides SSR, server functions, middleware, and API routes. Start from the `solid-v2/fullstack` template. SolidStart is retired and doesn't support Solid 2. |
-| Routing and data | `@solidjs/router` 2.0 | Cached queries, live queries, and form actions. |
-| UI primitives | Kobalte 2.0 | Unstyled dialogs, menus, popovers, and comboboxes that follow WAI-ARIA patterns. |
-| Styling | Tailwind CSS 4 | A matter of taste. Plain CSS with custom properties works equally well with Kobalte. |
-| Drag and drop | `@dnd-kit/solid` | Has a keyboard sensor and an accessibility plugin. Solid 2 support is unconfirmed (see risks). |
-| Long lists | `@tanstack/solid-virtual` | Virtualises long columns. Solid 2 support is unconfirmed (see risks). |
-| Validation | Zod 4 | Each operation's input is defined once and reused by its MCP tool, REST route, and server function. |
-| Database | PostgreSQL | Transactions for `claim_task`, recursive queries for the dependency cycle check, and full-text search for `search_tasks`. |
-| Query layer | Kysely with the `pg` driver | A typed SQL builder. Migrations are hand-written and run by Kysely's built-in migrator. Table types are generated from the database with `kysely-codegen`. |
-| Auth | Better Auth with `@better-auth/mcp` and `@better-auth/cimd` | Acts as the OAuth 2.1 authorization server for MCP clients, using the `mcp-2026-07-28` profile. It also handles browser sessions and OIDC sign-in. |
-| MCP server | `@modelcontextprotocol/server` v2 | `createMcpHandler` is a stateless, web-standard request handler that receives the caller's auth info per request. It is mounted in start mode's middleware chain. |
-| File storage | Any S3-compatible object store | Presigned URLs provide the short-lived transfer links and the separate origin required in section 11. |
-| Tests | Vitest, and Playwright with axe-core | Vitest covers the permission matrix in the service layer. Playwright with axe-core runs the automated accessibility checks in CI. |
+| Layer            | Choice                                                      | Notes                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime          | Node, current LTS                                           | Solid's build can emit a ready-made Node server, and Better Auth ships its client-metadata fetcher for Node only.                                                 |
+| App framework    | Solid 2.0 with `@solidjs/vite-plugin` start mode            | Provides SSR, server functions, middleware, and API routes. Start from the `solid-v2/fullstack` template. SolidStart is retired and doesn't support Solid 2.      |
+| Routing and data | `@solidjs/router` 2.0                                       | Cached queries, live queries, and form actions.                                                                                                                   |
+| UI primitives    | Kobalte 2.0                                                 | Unstyled dialogs, menus, popovers, and comboboxes that follow WAI-ARIA patterns.                                                                                  |
+| Styling          | Tailwind CSS 4                                              | A matter of taste. Plain CSS with custom properties works equally well with Kobalte.                                                                              |
+| Drag and drop    | `@dnd-kit/solid`                                            | Has a keyboard sensor and an accessibility plugin. Solid 2 support is unconfirmed (see risks).                                                                    |
+| Long lists       | `@tanstack/solid-virtual`                                   | Virtualises long columns. Solid 2 support is unconfirmed (see risks).                                                                                             |
+| Validation       | Zod 4                                                       | Each operation's input is defined once and reused by its MCP tool, REST route, and server function.                                                               |
+| Database         | PostgreSQL                                                  | Transactions for `claim_task`, recursive queries for the dependency cycle check, and full-text search for `search_tasks`.                                         |
+| Query layer      | Kysely with the `pg` driver                                 | A typed SQL builder. Migrations are hand-written and run by Kysely's built-in migrator. Table types are generated from the database with `kysely-codegen`.        |
+| Auth             | Better Auth with `@better-auth/mcp` and `@better-auth/cimd` | Acts as the OAuth 2.1 authorization server for MCP clients, using the `mcp-2026-07-28` profile. It also handles browser sessions and OIDC sign-in.                |
+| MCP server       | `@modelcontextprotocol/server` v2                           | `createMcpHandler` is a stateless, web-standard request handler that receives the caller's auth info per request. It is mounted in start mode's middleware chain. |
+| File storage     | Any S3-compatible object store                              | Presigned URLs provide the short-lived transfer links and the separate origin required in section 11.                                                             |
+| Tests            | Vitest, and Playwright with axe-core                        | Vitest covers the permission matrix in the service layer. Playwright with axe-core runs the automated accessibility checks in CI.                                 |
 
 ### 14.1 Integration notes
 
@@ -472,10 +474,10 @@ Lanes is one TypeScript application on Node. A single deployable serves the web 
 
 ## 15. Revision history
 
-| Version | Changes |
-|---|---|
-| v0.1 | First draft. |
-| v0.2 | Added the manager role, milestones, `blocked_by` on task creation, and attachments. |
-| v0.3 | Added the `review` column category, the reviewer field, review notifications, and the `prevent_self_approval` project setting. |
-| v0.4 | The web UI now calls server functions instead of the REST API, which becomes the external API only. |
-| v0.5 | Added the technology stack section. |
+| Version | Changes                                                                                                                        |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| v0.1    | First draft.                                                                                                                   |
+| v0.2    | Added the manager role, milestones, `blocked_by` on task creation, and attachments.                                            |
+| v0.3    | Added the `review` column category, the reviewer field, review notifications, and the `prevent_self_approval` project setting. |
+| v0.4    | The web UI now calls server functions instead of the REST API, which becomes the external API only.                            |
+| v0.5    | Added the technology stack section.                                                                                            |

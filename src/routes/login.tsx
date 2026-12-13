@@ -72,7 +72,14 @@ export default function Login() {
               <label class="label" for="username">
                 Username
               </label>
-              <input class="field" id="username" name="username" required autocomplete="username" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{1,31}" />
+              <input
+                class="field"
+                id="username"
+                name="username"
+                required
+                autocomplete="username"
+                pattern="[A-Za-z0-9][A-Za-z0-9_\-]{1,31}"
+              />
             </div>
             <div>
               <label class="label" for="name">

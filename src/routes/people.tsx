@@ -37,7 +37,10 @@ function Account(props: { account: AccountRow; projects: Project[]; isSelf: bool
   const saveRole = (e: SubmitEvent) => {
     e.preventDefault();
     const role = text(new FormData(e.currentTarget as HTMLFormElement), 'role');
-    void report(manageAccess({ action: 'set_role', username: a().username, role }), `${a().name} is now a${role === 'admin' ? 'n' : ''} ${role}.`);
+    void report(
+      manageAccess({ action: 'set_role', username: a().username, role }),
+      `${a().name} is now a${role === 'admin' ? 'n' : ''} ${role}.`,
+    );
   };
   const setActive = (active: boolean) => {
     if (!active && !confirm(`Deactivate ${a().name}? They can no longer sign in and their tokens stop working.`)) return;
@@ -82,7 +85,14 @@ function Account(props: { account: AccountRow; projects: Project[]; isSelf: bool
         {props.isSelf ? ' · you' : ''}
       </p>
 
-      <Show when={!props.isSelf} fallback={<p class="mt-3 text-sm text-muted">You can't change your own role or deactivate yourself: ask another admin. Change your own password on the Account page.</p>}>
+      <Show
+        when={!props.isSelf}
+        fallback={
+          <p class="mt-3 text-sm text-muted">
+            You can't change your own role or deactivate yourself: ask another admin. Change your own password on the Account page.
+          </p>
+        }
+      >
         <form class="mt-3 flex flex-wrap items-end gap-2" onSubmit={saveRole}>
           <div>
             <label class="label" for={`${id()}-role`}>
@@ -138,7 +148,16 @@ function Account(props: { account: AccountRow; projects: Project[]; isSelf: bool
               <label class="label" for={`${id()}-password`}>
                 New password (at least 8 characters)
               </label>
-              <input class="field" id={`${id()}-password`} name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" />
+              <input
+                class="field"
+                id={`${id()}-password`}
+                name="password"
+                type="password"
+                required
+                minlength="8"
+                maxlength="200"
+                autocomplete="new-password"
+              />
             </div>
             <button class="btn" type="submit">
               Set password
