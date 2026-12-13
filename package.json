@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && pnpm build:scripts",
     "start": "node --env-file-if-exists=.env dist/server/node.js",
     "serve": "vite preview",
     "test": "vitest run",
@@ -20,7 +20,10 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "project:export": "tsx --env-file-if-exists=.env scripts/export-project.mts",
+    "project:import": "tsx --env-file-if-exists=.env scripts/import-project.mts",
+    "build:scripts": "esbuild scripts/migrate.mts scripts/export-project.mts scripts/import-project.mts --bundle --platform=node --format=esm --packages=external --outdir=dist/scripts --out-extension:.js=.mjs --log-level=warning"
   },
   "dependencies": {
     "@dnd-kit/dom": "^0.5.3",
@@ -46,6 +49,7 @@
     "@testing-library/jest-dom": "^7.0.0",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
+    "esbuild": "0.28.2",
     "eslint-plugin-solid": "~0.20.0",
     "filesystem-routing": "0.5.0",
     "jsdom": "^31.0.0",

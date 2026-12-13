@@ -1,0 +1,99 @@
+name: Release
+
+# Publishing a GitHub release builds the production image, pushes it to the
+# GitHub container registry, and deploys it to the production server.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/lordluceus/lanes
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          # The release tag, plus "latest" unless this is a pre-release.
+          tags: |
+            ${{ env.IMAGE }}:${{ github.event.release.tag_name }}
+            ${{ !github.event.release.prerelease && format('{0}:latest', env.IMAGE) || '' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Needs these repository settings (Settings, Secrets and variables, Actions):
+  #   secrets:   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS
+  #   variables: DEPLOY_PATH (folder on the server holding compose.yaml and .env)
+  # See "Deploying" in README.md. Pre-releases are built but not deployed.
+  deploy:
+    needs: image
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      HOST: ${{ secrets.DEPLOY_HOST }}
+      USER_NAME: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$HOST" && test -n "$USER_NAME" && test -n "$DEPLOY_PATH" && test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS" \
+            || { echo "::error::Deploy settings are missing. See the comment above this job."; exit 1; }
+          # The tag ends up in a shell command on the server: allow only plain version-like names.
+          printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || { echo "::error::Release tag '$TAG' has characters that are not allowed."; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy
+        run: |
+          ssh_opts="-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          # The compose file travels with the release, so server and image always match.
+          scp $ssh_opts compose.yaml "$USER_NAME@$HOST:$DEPLOY_PATH/compose.yaml"
+          ssh $ssh_opts "$USER_NAME@$HOST" "TAG='$TAG' DEPLOY_PATH='$DEPLOY_PATH' sh -s" <<'REMOTE'
+          set -eu
+          cd "$DEPLOY_PATH"
+          test -f .env || { echo "No .env in $DEPLOY_PATH: copy .env.production.example there and fill it in."; exit 1; }
+          # Back the database up before the new version migrates it (skipped on the very first deploy).
+          if docker compose ps --status running --services 2>/dev/null | grep -qx db; then
+            mkdir -p backups
+            docker compose exec -T db pg_dump -U lanes --format=custom lanes > "backups/before-$TAG.dump"
+            ls -1t backups/*.dump | tail -n +31 | xargs -r rm --
+          fi
+          # Pin the version in .env so a restart keeps running this release.
+          if grep -q '^LANES_VERSION=' .env; then
+            sed -i "s|^LANES_VERSION=.*|LANES_VERSION=$TAG|" .env
+          else
+            printf 'LANES_VERSION=%s\n' "$TAG" >> .env
+          fi
+          docker compose pull app
+          docker compose up -d --wait --wait-timeout 180
+          docker image prune -f
+          REMOTE

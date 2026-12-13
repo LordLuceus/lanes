@@ -29,21 +29,22 @@ pnpm dev                   # http://localhost:3000
 
 The first visit shows a setup form that creates the first admin. After that, admins create accounts: there is no public sign-up.
 
-| Script                              | Purpose                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| `pnpm dev`                          | Dev server with SSR                                                            |
-| `pnpm build` / `pnpm start`         | Production build and Node server                                               |
-| `pnpm test`                         | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
-| `pnpm format` / `pnpm format:check` | oxfmt: rewrite files, or only verify them                                      |
-| `pnpm lint` / `pnpm typecheck`      | oxlint over the whole repo, and `tsc`                                          |
-| `pnpm check`                        | Format check, lint and typecheck in one go                                     |
-| `pnpm db:migrate`                   | Run migrations                                                                 |
-| `pnpm db:codegen`                   | Regenerate `src/core/db/types.gen.ts` after a migration                        |
+| Script                                        | Purpose                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `pnpm dev`                                    | Dev server with SSR                                                            |
+| `pnpm build` / `pnpm start`                   | Production build and Node server                                               |
+| `pnpm test`                                   | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
+| `pnpm format` / `pnpm format:check`           | oxfmt: rewrite files, or only verify them                                      |
+| `pnpm lint` / `pnpm typecheck`                | oxlint over the whole repo, and `tsc`                                          |
+| `pnpm check`                                  | Format check, lint and typecheck in one go                                     |
+| `pnpm db:migrate`                             | Run migrations                                                                 |
+| `pnpm db:codegen`                             | Regenerate `src/core/db/types.gen.ts` after a migration                        |
+| `pnpm project:export` / `pnpm project:import` | Move one project between instances (see Deploying)                             |
 
 Checks run in two places:
 
-- **Before each commit:** a git hook (`.githooks/pre-commit`) runs `pnpm check` and stops the commit if it fails. A fresh `pnpm install` switches the hook on; in an existing checkout run `pnpm prepare` once.
-- **On GitHub:** `.github/workflows/ci.yml` runs the format check, lint, typecheck, tests (against a Postgres service) and a production build on every push to `master` and every pull request.
+- **Before each commit:** a git hook (`.githooks/pre-commit`) runs `pnpm check` and stops the commit if it fails. A second hook (`.githooks/commit-msg`) requires the message to name its task in square brackets, for example `[LNS-22] Add the formatter`. A fresh `pnpm install` switches the hook on; in an existing checkout run `pnpm prepare` once.
+- **On GitHub:** `.github/workflows/ci.yml` checks that every new commit message has a task key, then runs the format check, lint, typecheck, tests (against a Postgres service) and a production build on every push to `master` and every pull request.
 
 The package manager is [pnpm](https://pnpm.io), pinned by the `packageManager` field (run `corepack enable pnpm` once to get it). Its settings are in `pnpm-workspace.yaml`:
 
@@ -97,6 +98,56 @@ LANES_URL=https://your-host LANES_TOKEN=lanes_pat_... node scripts/mcp-stdio.mjs
 | `GET /tokens`, `POST /tokens`, `DELETE /tokens/:id`                   | Personal access tokens                                                         |
 
 Errors use the fixed codes in SPEC §6.4 with the body `{ "error", "message", "current"? }`. `POST` accepts an `Idempotency-Key` header.
+
+## Deploying
+
+Production runs from a Docker image: the `Dockerfile` builds it in stages (compile, production dependencies, runtime) and `compose.yaml` runs it next to PostgreSQL.
+
+### First-time server setup
+
+The server needs Docker with the compose plugin, and a reverse proxy that provides HTTPS and forwards to `127.0.0.1:3000`.
+
+1. Make a folder for Lanes on the server (for example `/srv/lanes`) and copy `compose.yaml` and `.env.production.example` into it, the latter as `.env`.
+2. Fill in `.env`: `APP_URL` (the public address), `BETTER_AUTH_SECRET` and `POSTGRES_PASSWORD`.
+3. Run `docker compose up -d`. The app applies database migrations each time it starts, then serves.
+4. Open the site: the first visit shows the setup form that creates the first admin.
+
+Without a published image yet, `docker compose up -d --build` builds one from a checkout instead.
+
+### Releases
+
+Publishing a GitHub release runs `.github/workflows/release.yml`, which:
+
+1. builds the image and pushes it to `ghcr.io/lordluceus/lanes` under the release tag (and `latest`);
+2. copies `compose.yaml` to the server over SSH;
+3. backs the database up to `backups/before-<tag>.dump` in the Lanes folder (the newest 30 are kept);
+4. sets `LANES_VERSION` in the server's `.env` to the tag, pulls the image and restarts, waiting until the app is healthy.
+
+Pre-releases are built and pushed but not deployed. The deploy job needs these repository settings (Settings, Secrets and variables, Actions):
+
+| Name                 | Kind     | Value                                                                 |
+| -------------------- | -------- | --------------------------------------------------------------------- |
+| `DEPLOY_HOST`        | secret   | Server hostname or address                                            |
+| `DEPLOY_USER`        | secret   | SSH user that may run `docker compose` in the Lanes folder            |
+| `DEPLOY_SSH_KEY`     | secret   | Private key for that user (a key made only for deploys)               |
+| `DEPLOY_KNOWN_HOSTS` | secret   | The server's host key line: the output of `ssh-keyscan <DEPLOY_HOST>` |
+| `DEPLOY_PATH`        | variable | The Lanes folder on the server, e.g. `/srv/lanes`                     |
+
+The job runs in a GitHub environment named `production`, so you can require a manual approval there. If the image is private, run `docker login ghcr.io` once on the server with a token that can read packages.
+
+To restore a backup: `docker compose exec -T db pg_restore -U lanes --clean --if-exists -d lanes < backups/<file>.dump`.
+
+### Moving a project between instances
+
+`pnpm project:export <KEY>` writes one project (columns, labels, tasks, comments, grants) to a JSON file in `~/lanes-backups`. People are included as usernames only: no passwords, tokens or email addresses.
+
+To import it into a production instance, first create accounts there with the same usernames, then:
+
+```bash
+docker compose exec -T app node dist/scripts/import-project.mjs - < LNS-export.json
+```
+
+The import is all or nothing and never overwrites: the project key must be free. Add `--create-accounts` to create missing people as deactivated placeholders instead of stopping. Outside Docker the same thing is `pnpm project:import <file>`.
 
 ## Architecture
 
