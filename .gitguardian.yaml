@@ -1,0 +1,10 @@
+# GitGuardian secret scanning (https://docs.gitguardian.com/ggshield-docs/configuration).
+version: 2
+
+secret:
+  # Test files hold made-up passwords and tokens that only ever exist in the
+  # test database. Real secrets live in .env, which is never committed.
+  ignored_paths:
+    - '**/*.test.ts'
+    - '**/*.test.tsx'
+    - 'test/**/*'

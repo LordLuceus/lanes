@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs before every commit: formatting, lint and types must pass.
+# `pnpm install` points git at this folder (the `prepare` script).
+# To commit anyway in an emergency: git commit --no-verify
+if ! pnpm check; then
+  echo
+  echo "Commit stopped: the checks above failed. 'pnpm format' fixes formatting; fix lint and type errors by hand." >&2
+  exit 1
+fi

@@ -34,9 +34,16 @@ The first visit shows a setup form that creates the first admin. After that, adm
 | `pnpm dev` | Dev server with SSR |
 | `pnpm build` / `pnpm start` | Production build and Node server |
 | `pnpm test` | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
-| `pnpm typecheck` / `pnpm lint` | `tsc` and oxlint |
+| `pnpm format` / `pnpm format:check` | oxfmt: rewrite files, or only verify them |
+| `pnpm lint` / `pnpm typecheck` | oxlint over the whole repo, and `tsc` |
+| `pnpm check` | Format check, lint and typecheck in one go |
 | `pnpm db:migrate` | Run migrations |
 | `pnpm db:codegen` | Regenerate `src/core/db/types.gen.ts` after a migration |
+
+Checks run in two places:
+
+- **Before each commit:** a git hook (`.githooks/pre-commit`) runs `pnpm check` and stops the commit if it fails. A fresh `pnpm install` switches the hook on; in an existing checkout run `pnpm prepare` once.
+- **On GitHub:** `.github/workflows/ci.yml` runs the format check, lint, typecheck, tests (against a Postgres service) and a production build on every push to `master` and every pull request.
 
 The package manager is [pnpm](https://pnpm.io), pinned by the `packageManager` field (run `corepack enable pnpm` once to get it). Its settings are in `pnpm-workspace.yaml`:
 

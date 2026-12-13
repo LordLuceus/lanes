@@ -1,0 +1,5 @@
+{
+  "singleQuote": true,
+  "printWidth": 140,
+  "ignorePatterns": ["**/*.gen.*", "file-routes.d.ts", "solid-env.d.ts", "pnpm-lock.yaml", "dist"]
+}
