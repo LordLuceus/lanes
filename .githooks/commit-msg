@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs when a commit message is saved: it must contain a task key such as [LNS-22].
+exec "$(git rev-parse --show-toplevel)/scripts/check-commit-messages.sh" --file "$1"
