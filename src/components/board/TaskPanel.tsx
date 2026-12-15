@@ -19,6 +19,12 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
   const [title, setTitle] = createSignal(() => props.task.title);
   const [description, setDescription] = createSignal(() => props.task.description);
   const [editing, setEditing] = createSignal(false);
+  // Opening and closing the editor removes the control that had focus, so move focus along with it:
+  // into the text area, then back to the Edit button. Otherwise it falls to the page body.
+  const editDescription = (on: boolean) => {
+    setEditing(on);
+    requestAnimationFrame(() => document.getElementById(on ? 'tp-desc' : 'tp-desc-edit')?.focus());
+  };
   const [blockedColumn, setBlockedColumn] = createSignal<string | null>(null);
   const [confirming, setConfirming] = createSignal(false);
 
@@ -225,7 +231,13 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
             Description
           </h3>
           <Show when={canWrite() && !editing()}>
-            <button type="button" class="btn min-h-7 px-2 text-xs" aria-label="Edit description" onClick={() => setEditing(true)}>
+            <button
+              id="tp-desc-edit"
+              type="button"
+              class="btn min-h-7 px-2 text-xs"
+              aria-label="Edit description"
+              onClick={() => editDescription(true)}
+            >
               Edit
             </button>
           </Show>
@@ -239,6 +251,7 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
           }
         >
           <textarea
+            id="tp-desc"
             class="field mt-1 font-mono"
             rows="8"
             aria-labelledby="tp-desc-h"
@@ -251,7 +264,7 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
               class="btn"
               onClick={() => {
                 setDescription(props.task.description);
-                setEditing(false);
+                editDescription(false);
               }}
             >
               Cancel
@@ -259,7 +272,7 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
             <button
               type="button"
               class="btn btn-primary"
-              onClick={async () => (await save({ description: description() }, 'description')) && setEditing(false)}
+              onClick={async () => (await save({ description: description() }, 'description')) && editDescription(false)}
             >
               Save description
             </button>
@@ -331,7 +344,15 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
 export function TaskPanel(props: { id: string; board: BoardData; onClose: () => void }) {
   let heading!: HTMLHeadingElement;
   const result = createMemo(() => getTask(props.id));
-  onSettled(() => heading.focus());
+  onSettled(() => {
+    heading.focus();
+    // If focus is ever lost to the page body while the panel is open, Escape still closes it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && document.activeElement === document.body) props.onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
   return (
     <aside
       class="flex w-full shrink-0 flex-col overflow-y-auto border-l border-line bg-surface p-4 max-md:fixed max-md:inset-0 max-md:z-30 md:w-[26rem]"
