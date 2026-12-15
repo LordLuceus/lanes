@@ -1,4 +1,4 @@
-// Moves one project between Lanes instances as a JSON document: the project,
+// Moves one project between Toralane instances as a JSON document: the project,
 // its columns, labels, tasks, comments and grants. Accounts travel as
 // usernames only; credentials, tokens and email addresses never leave the
 // instance. Used by scripts/export-project.mts and scripts/import-project.mts.
@@ -6,11 +6,12 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 
 import type { Db } from './db/client';
-import { LanesError } from './errors';
+import { ToralaneError } from './errors';
 
 const row = z.record(z.string(), z.unknown());
 const exportSchema = z.object({
-  format: z.literal('lanes-project'),
+  // 'lanes-project' is the same format under the project's former name.
+  format: z.enum(['toralane-project', 'lanes-project']),
   version: z.literal(1),
   exported_at: z.string(),
   /** Everyone the project refers to: creators, assignees, comment authors, grant holders. */
@@ -74,7 +75,7 @@ async function read(db: Db, table: Table, where: ReturnType<typeof sql>): Promis
 export async function exportProject(db: Db, key: string): Promise<ProjectExport> {
   const k = key.toUpperCase();
   const [project] = await read(db, 'project', sql`t.key = ${k}`);
-  if (!project) throw new LanesError('not_found', `Project ${k} not found.`);
+  if (!project) throw new ToralaneError('not_found', `Project ${k} not found.`);
   const inProject = sql`t.project_id = ${project.id}`;
   const ofTask = sql`t.task_id in (select id from task where project_id = ${project.id})`;
   const rows = {
@@ -106,7 +107,7 @@ export async function exportProject(db: Db, key: string): Promise<ProjectExport>
   }
 
   return {
-    format: 'lanes-project',
+    format: 'toralane-project',
     version: 1,
     exported_at: new Date().toISOString(),
     accounts: people.map((p) => ({ username: p.username, name: p.name, is_agent: p.is_agent })),
@@ -136,7 +137,7 @@ export interface ImportResult {
 export async function importProject(db: Db, input: unknown, options: { createAccounts?: boolean } = {}): Promise<ImportResult> {
   const parsed = exportSchema.safeParse(input);
   if (!parsed.success)
-    throw new LanesError('validation_failed', 'This file is not a Lanes project export (format "lanes-project", version 1).');
+    throw new ToralaneError('validation_failed', 'This file is not a Toralane project export (format "toralane-project", version 1).');
   const data = parsed.data;
   const key = String(data.project.key);
 
@@ -147,7 +148,7 @@ export async function importProject(db: Db, input: unknown, options: { createAcc
       .where((eb) => eb.or([eb('key', '=', key), eb('id', '=', String(data.project.id))]))
       .executeTakeFirst();
     if (clash)
-      throw new LanesError(
+      throw new ToralaneError(
         'conflict',
         `Project ${key} already exists here (archived projects count too). Importing never overwrites a project.`,
       );
@@ -159,7 +160,7 @@ export async function importProject(db: Db, input: unknown, options: { createAcc
     const idOf = new Map(existing.map((a) => [a.username.toLowerCase(), a.id]));
     const missing = data.accounts.filter((a) => !idOf.has(a.username.toLowerCase()));
     if (missing.length && !options.createAccounts) {
-      throw new LanesError(
+      throw new ToralaneError(
         'validation_failed',
         `These accounts do not exist here: ${missing.map((a) => a.username).join(', ')}. Create them first with the same usernames, ` +
           'or import with --create-accounts to add them as deactivated placeholders.',
@@ -182,7 +183,7 @@ export async function importProject(db: Db, input: unknown, options: { createAcc
         for (const c of accounts) {
           if (out[c] == null) continue;
           const id = idOf.get(String(out[c]).toLowerCase());
-          if (!id) throw new LanesError('validation_failed', `The export refers to an account it does not list: ${String(out[c])}.`);
+          if (!id) throw new ToralaneError('validation_failed', `The export refers to an account it does not list: ${String(out[c])}.`);
           out[c] = id;
         }
         return out;

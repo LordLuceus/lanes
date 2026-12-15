@@ -111,37 +111,37 @@ main:focus-visible {
   --c: light-dark(#a82470, #ff9fd0);
 }
 
-.prose-lanes :where(p, ul, ol, pre, blockquote, h1, h2, h3) {
+.prose-toralane :where(p, ul, ol, pre, blockquote, h1, h2, h3) {
   margin: 0 0 0.6em;
 }
-.prose-lanes :where(ul) {
+.prose-toralane :where(ul) {
   list-style: disc;
   padding-left: 1.25em;
 }
-.prose-lanes :where(ol) {
+.prose-toralane :where(ol) {
   list-style: decimal;
   padding-left: 1.25em;
 }
-.prose-lanes :where(h1, h2, h3) {
+.prose-toralane :where(h1, h2, h3) {
   font-weight: 650;
 }
-.prose-lanes :where(a) {
+.prose-toralane :where(a) {
   color: var(--color-accent);
   text-decoration: underline;
 }
-.prose-lanes :where(code) {
+.prose-toralane :where(code) {
   background: var(--color-canvas);
   border-radius: 4px;
   padding: 0.1em 0.3em;
   font-size: 0.9em;
 }
-.prose-lanes :where(pre) {
+.prose-toralane :where(pre) {
   background: var(--color-canvas);
   border-radius: 6px;
   padding: 0.6em;
   overflow-x: auto;
 }
-.prose-lanes > :last-child {
+.prose-toralane > :last-child {
   margin-bottom: 0;
 }
 

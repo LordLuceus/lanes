@@ -43,7 +43,7 @@ export interface Caller {
 /** Ports the core needs from the outside world. */
 export interface Deps {
   db: Db;
-  /** Email-and-password sign-in for human accounts. Passwords never touch Lanes's own tables. */
+  /** Email-and-password sign-in for human accounts. Passwords never touch Toralane's own tables. */
   credentials?: {
     /** Creates the sign-in; returns the auth user id. */
     createUser(input: { email: string; name: string; password: string }): Promise<string>;

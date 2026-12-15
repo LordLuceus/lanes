@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { hashToken } from './operations/accounts';
 import { expectError, fakeCredentials, makeWorld, type World } from '../../test/harness';
 
 let w: World;
@@ -19,7 +20,7 @@ describe('accounts and roles', () => {
   });
 
   it('bootstrapAdmin only works on an empty instance', async () => {
-    await expect(w.lanes.bootstrapAdmin({ username: 'eve', name: 'Eve' })).rejects.toMatchObject({
+    await expect(w.toralane.bootstrapAdmin({ username: 'eve', name: 'Eve' })).rejects.toMatchObject({
       code: 'permission_denied',
     });
   });
@@ -99,7 +100,7 @@ describe('passwords', () => {
       email: 'pia@example.com',
       password: pw,
     });
-    return w.lanes.callerFor('pia', { kind: 'web', name: 'web UI', session: 'this-browser' });
+    return w.toralane.callerFor('pia', { kind: 'web', name: 'web UI', session: 'this-browser' });
   };
   const auth = 'auth-pia@example.com';
 
@@ -144,7 +145,7 @@ describe('passwords', () => {
     await w.run(w.admin, 'manage_access', { action: 'create_account', username: 'ed', name: 'Ed', email: 'ed@example.com' });
     await w.run(w.admin, 'manage_access', { action: 'set_password', username: 'ed', password: 'now-can-sign-in' });
     expect(fakeCredentials.passwords.get('auth-ed@example.com')).toBe('now-can-sign-in');
-    expect((await w.lanes.callerForAuthUser('auth-ed@example.com', { kind: 'web', name: 'web UI' }))?.account.username).toBe('ed');
+    expect((await w.toralane.callerForAuthUser('auth-ed@example.com', { kind: 'web', name: 'web UI' }))?.account.username).toBe('ed');
   });
 
   it('needs an email on the account, an existing account, a long enough password, and the admin role', async () => {
@@ -162,11 +163,11 @@ describe('passwords', () => {
 describe('personal access tokens', () => {
   it('a token is shown once, stored hashed, and resolves to its account', async () => {
     const created = await w.run(w.writer, 'create_token', { name: 'Claude Code' });
-    expect(created.token).toMatch(/^lanes_pat_/);
+    expect(created.token).toMatch(/^toralane_pat_/);
     const rows = await w.db.selectFrom('access_token').selectAll().execute();
     expect(rows).toHaveLength(1);
     expect(rows[0].token_hash).not.toContain(created.token.slice(10));
-    const caller = await w.lanes.resolveToken(created.token);
+    const caller = await w.toralane.resolveToken(created.token);
     expect(caller).toMatchObject({
       account: { username: 'wes', role: 'member' },
       client: { kind: 'token', name: 'Claude Code' },
@@ -174,6 +175,17 @@ describe('personal access tokens', () => {
     const listed = await w.run(w.writer, 'list_tokens');
     expect(listed.tokens[0]).not.toHaveProperty('token');
     expect(listed.tokens[0]).toMatchObject({ name: 'Claude Code' });
+  });
+
+  it('still accepts tokens issued under the old lanes_pat_ prefix', async () => {
+    const created = await w.run(w.writer, 'create_token', { name: 'old' });
+    const old = 'lanes_pat_' + created.token.slice('toralane_pat_'.length);
+    await w.db
+      .updateTable('access_token')
+      .set({ token_hash: hashToken(old) })
+      .where('id', '=', created.id)
+      .execute();
+    expect(await w.toralane.resolveToken(old)).toMatchObject({ account: { username: 'wes' } });
   });
 
   it('defaults to a 90-day expiry', async () => {
@@ -184,23 +196,23 @@ describe('personal access tokens', () => {
   });
 
   it('unknown, revoked and expired tokens do not resolve', async () => {
-    expect(await w.lanes.resolveToken('lanes_pat_nope')).toBeNull();
+    expect(await w.toralane.resolveToken('toralane_pat_nope')).toBeNull();
     const a = await w.run(w.writer, 'create_token', { name: 'a' });
     await w.run(w.writer, 'revoke_token', { id: a.id });
-    expect(await w.lanes.resolveToken(a.token)).toBeNull();
+    expect(await w.toralane.resolveToken(a.token)).toBeNull();
     const b = await w.run(w.writer, 'create_token', { name: 'b' });
     await w.db
       .updateTable('access_token')
       .set({ expires_at: new Date(Date.now() - 1000) })
       .where('id', '=', b.id)
       .execute();
-    expect(await w.lanes.resolveToken(b.token)).toBeNull();
+    expect(await w.toralane.resolveToken(b.token)).toBeNull();
   });
 
   it('tokens of deactivated accounts do not resolve', async () => {
     const t = await w.run(w.writer, 'create_token', { name: 'a' });
     await w.run(w.admin, 'manage_access', { action: 'deactivate_account', username: 'wes' });
-    expect(await w.lanes.resolveToken(t.token)).toBeNull();
+    expect(await w.toralane.resolveToken(t.token)).toBeNull();
   });
 
   it("only the owner or an admin can revoke or list an account's tokens", async () => {

@@ -98,7 +98,7 @@ export default function Projects() {
   };
   return (
     <main id="main" class="mx-auto w-full max-w-4xl p-6">
-      <Title>Projects - Lanes</Title>
+      <Title>Projects - Toralane</Title>
       <div class="flex items-center justify-between gap-4">
         <h1 id="projects-heading" tabindex="-1" class="text-2xl font-semibold">
           Projects

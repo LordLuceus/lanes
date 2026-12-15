@@ -377,7 +377,7 @@ export default function ProjectSettings(props: RouteProps<'/p/:key/settings'>) {
         when={project()}
         fallback={
           <Show when={result()}>
-            <Title>Project not found - Lanes</Title>
+            <Title>Project not found - Toralane</Title>
             <h1 class="text-xl font-semibold">Project not found</h1>
             <p class="mt-2 text-muted">This project doesn't exist, or you don't have access to it.</p>
           </Show>
@@ -385,7 +385,7 @@ export default function ProjectSettings(props: RouteProps<'/p/:key/settings'>) {
       >
         {(p) => (
           <>
-            <Title>{`${p().name} settings - Lanes`}</Title>
+            <Title>{`${p().name} settings - Toralane`}</Title>
             <h1 class="text-2xl font-semibold">{p().name} settings</h1>
             <p class="mt-1">
               <a class="text-accent underline" href={`/p/${p().key}`}>

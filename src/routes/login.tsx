@@ -50,7 +50,7 @@ export default function Login() {
 
   return (
     <main id="main" class="mx-auto w-full max-w-sm p-6">
-      <Title>Sign in - Lanes</Title>
+      <Title>Sign in - Toralane</Title>
       <Show
         when={!session().me}
         fallback={
@@ -64,7 +64,7 @@ export default function Login() {
       >
         <form class="card-surface flex flex-col gap-4 p-5" onSubmit={(e) => submit(e, session().needsSetup)}>
           <Show when={session().needsSetup} fallback={<h1 class="text-xl font-semibold">Sign in</h1>}>
-            <h1 class="text-xl font-semibold">Set up Lanes</h1>
+            <h1 class="text-xl font-semibold">Set up Toralane</h1>
             <p class="text-sm text-muted">
               This instance has no accounts yet. Create the first admin account; admins create every other account.
             </p>

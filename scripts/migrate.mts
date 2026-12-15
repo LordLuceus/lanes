@@ -1,4 +1,4 @@
-// Runs Lanes's own migrations, then Better Auth's (auth schema).
+// Runs Toralane's own migrations, then Better Auth's (auth schema).
 import { createDb, migrateToLatest } from '../src/core/db/client';
 import { migrateAuth } from '../src/server/auth-factory';
 

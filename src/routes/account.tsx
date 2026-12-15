@@ -82,7 +82,7 @@ export default function Account() {
   const session = createMemo(() => getSession());
   return (
     <main id="main" class="mx-auto w-full max-w-3xl p-6">
-      <Title>Account - Lanes</Title>
+      <Title>Account - Toralane</Title>
       <h1 class="text-2xl font-semibold">Account</h1>
       <Show when={session().me}>
         {(me) => (

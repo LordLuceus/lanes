@@ -1,11 +1,11 @@
-# Lanes: agent-first Kanban board (spec)
+# Toralane: agent-first Kanban board (spec)
 
 **Status:** Draft v0.5 · **Owner:** luceus · **Date:** 3 Dec 2026
-"Lanes" is a placeholder name.
+"Toralane" is a placeholder name.
 
 ## 1. Summary
 
-Lanes is a Kanban project management tool in which AI agents are first-class users. Humans use a web UI and agents use an MCP server. Both go through the same service layer, use the same accounts, and are subject to the same permissions.
+Toralane is a Kanban project management tool in which AI agents are first-class users. Humans use a web UI and agents use an MCP server. Both go through the same service layer, use the same accounts, and are subject to the same permissions.
 
 ## 2. Goals and non-goals
 
@@ -19,7 +19,7 @@ Lanes is a Kanban project management tool in which AI agents are first-class use
 
 **Non-goals (v1)**
 
-- Running or hosting agents. Lanes is the board, not the agent runtime.
+- Running or hosting agents. Toralane is the board, not the agent runtime.
 - A separate agent permission system or per-task ACLs.
 - Sprints, time tracking, Gantt charts, or custom fields. Milestones have no capacity, velocity, or automatic rollover.
 - Approval chains. A task has one reviewer and one review step.
@@ -277,15 +277,15 @@ The access column shows the minimum needed. `read` and `write` mean a grant at t
 
 ```json
 {
-  "project": "LANES",
+  "project": "TORALANE",
   "title": "REST API for tasks",
   "milestone": "Core",
-  "blocked_by": ["LANES-3"],
+  "blocked_by": ["TORALANE-3"],
   "subtasks": [
     { "ref": "crud", "title": "Task CRUD endpoints" },
     { "title": "Cursor pagination on list endpoints", "blocked_by": ["$crud"] }
   ],
-  "idempotency_key": "lanes-setup-rest"
+  "idempotency_key": "toralane-setup-rest"
 }
 ```
 
@@ -296,7 +296,7 @@ The access column shows the minimum needed. `read` and `write` mean a grant at t
 - **Approving or sending back:** both are `move_task` calls, to a `done` or an `active` column. There are no separate review tools.
 
 ```json
-{ "task": "LANES-12", "column": "Ready for Review", "reviewer": "maya" }
+{ "task": "TORALANE-12", "column": "Ready for Review", "reviewer": "maya" }
 ```
 
 **Attachment transfer**
@@ -324,8 +324,8 @@ Errors use a small fixed set of codes: `not_found`, `permission_denied`, `confli
 ```json
 {
   "error": "permission_denied",
-  "message": "LANES-12 can't be moved to Done by its assignee in this project. The reviewer is maya, and any other account with write access can also approve it.",
-  "current": { "id": "LANES-12", "assignee": "build-bot", "reviewer": "maya", "column": "Ready for Review", "version": 4 }
+  "message": "TORALANE-12 can't be moved to Done by its assignee in this project. The reviewer is maya, and any other account with write access can also approve it.",
+  "current": { "id": "TORALANE-12", "assignee": "build-bot", "reviewer": "maya", "column": "Ready for Review", "version": 4 }
 }
 ```
 
@@ -438,7 +438,7 @@ The target is WCAG 2.2 AA, verified by automated checks in CI and manual testing
 
 ## 14. Technology stack
 
-Lanes is one TypeScript application on Node. A single deployable serves the web UI, server functions, REST API, auth endpoints, and `/mcp`.
+Toralane is one TypeScript application on Node. A single deployable serves the web UI, server functions, REST API, auth endpoints, and `/mcp`.
 
 | Layer            | Choice                                                      | Notes                                                                                                                                                             |
 | ---------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -460,8 +460,8 @@ Lanes is one TypeScript application on Node. A single deployable serves the web 
 ### 14.1 Integration notes
 
 - **Shared database access:** Better Auth uses Kysely internally and accepts an existing Kysely instance, so auth and the service layer share one connection pool.
-- **Two sets of migrations:** Better Auth's tables live in their own `auth` schema and are migrated by its CLI. Lanes's tables are migrated by Kysely's migrator.
-- **Personal access tokens:** these are Lanes's own hashed-token table, checked on the same endpoints as OAuth tokens.
+- **Two sets of migrations:** Better Auth's tables live in their own `auth` schema and are migrated by its CLI. Toralane's tables are migrated by Kysely's migrator.
+- **Personal access tokens:** these are Toralane's own hashed-token table, checked on the same endpoints as OAuth tokens.
 - **Optimistic updates:** Solid's `action` with `createOptimisticStore` reverts a failed write automatically, which meets the 100 ms response target in section 10 without hand-written rollback code.
 - **Live updates:** Solid's `live()` server functions stream over server-sent events and the router's `liveQuery` consumes them. This is the per-project stream in section 7.
 

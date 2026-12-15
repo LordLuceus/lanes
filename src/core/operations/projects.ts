@@ -11,7 +11,7 @@ import {
   type ProjectAccess,
   type ProjectRow,
 } from '../access';
-import { LanesError } from '../errors';
+import { ToralaneError } from '../errors';
 import { decodeCursor, encodeCursor, nameInput, newProjectKey, pageInput, plural, projectKeyInput } from '../shared';
 import { CATEGORIES, LABEL_COLOURS, READ, defineOperation, type Category, type Ctx } from '../types';
 
@@ -203,7 +203,7 @@ async function reorder(ctx: Ctx, ids: string[]) {
 function findColumn(columns: ColumnRow[], name: string, key: string): ColumnRow {
   const col = columns.find((c) => c.name.toLowerCase() === name.toLowerCase());
   if (!col) {
-    throw new LanesError('not_found', `Column not found in ${key}. Call get_project to see its columns.`);
+    throw new ToralaneError('not_found', `Column not found in ${key}. Call get_project to see its columns.`);
   }
   return col;
 }
@@ -211,7 +211,10 @@ function findColumn(columns: ColumnRow[], name: string, key: string): ColumnRow 
 function assertRequiredCategories(remaining: { category: string }[]) {
   for (const cat of REQUIRED_CATEGORIES) {
     if (!remaining.some((c) => c.category === cat)) {
-      throw new LanesError('validation_failed', `A project must keep at least one \`${cat}\` column. Add another \`${cat}\` column first.`);
+      throw new ToralaneError(
+        'validation_failed',
+        `A project must keep at least one \`${cat}\` column. Add another \`${cat}\` column first.`,
+      );
     }
   }
 }
@@ -254,7 +257,7 @@ export const manageProject = defineOperation({
         .returningAll()
         .executeTakeFirst();
       if (!row) {
-        throw new LanesError(
+        throw new ToralaneError(
           'conflict',
           `The key ${input.key} is already used (keys are never reused, even after archiving). Pick another key.`,
         );
@@ -305,7 +308,7 @@ export const manageProject = defineOperation({
       case 'add_column': {
         const columns = await listColumns(ctx.db, project.id);
         if (columns.some((c) => c.name.toLowerCase() === input.name.toLowerCase())) {
-          throw new LanesError('conflict', `${project.key} already has a column with that name. Pick another name.`);
+          throw new ToralaneError('conflict', `${project.key} already has a column with that name. Pick another name.`);
         }
         const created = await ctx.db
           .insertInto('board_column')
@@ -327,7 +330,7 @@ export const manageProject = defineOperation({
         const columns = await listColumns(ctx.db, project.id);
         const col = findColumn(columns, input.column, project.key);
         if (input.name && columns.some((c) => c.id !== col.id && c.name.toLowerCase() === input.name!.toLowerCase())) {
-          throw new LanesError('conflict', `${project.key} already has a column with that name. Pick another name.`);
+          throw new ToralaneError('conflict', `${project.key} already has a column with that name. Pick another name.`);
         }
         if (input.category && input.category !== col.category) {
           assertRequiredCategories(columns.map((c) => (c.id === col.id ? { category: input.category! } : c)));
@@ -363,7 +366,10 @@ export const manageProject = defineOperation({
           const live = Number(held.live);
           const archived = Number(held.total) - live;
           const what = [live ? plural(live, 'task') : '', archived ? plural(archived, 'archived task') : ''].filter(Boolean).join(' and ');
-          throw new LanesError('validation_failed', `This column still holds ${what}. Move them to another column first, then remove it.`);
+          throw new ToralaneError(
+            'validation_failed',
+            `This column still holds ${what}. Move them to another column first, then remove it.`,
+          );
         }
         await ctx.db.deleteFrom('board_column').where('id', '=', col.id).execute();
         return done();
@@ -376,7 +382,7 @@ export const manageProject = defineOperation({
           .returning('id')
           .executeTakeFirst();
         if (!created) {
-          throw new LanesError('conflict', `${project.key} already has a label with that name. Pick another name.`);
+          throw new ToralaneError('conflict', `${project.key} already has a label with that name. Pick another name.`);
         }
         return done();
       }
@@ -388,7 +394,7 @@ export const manageProject = defineOperation({
           .where('project_id', '=', project.id)
           .where('name', '=', input.label)
           .executeTakeFirst();
-        if (!label) throw new LanesError('not_found', `Label not found in ${project.key}. Call get_project to see its labels.`);
+        if (!label) throw new ToralaneError('not_found', `Label not found in ${project.key}. Call get_project to see its labels.`);
         if (input.action === 'remove_label') {
           await ctx.db.deleteFrom('label').where('id', '=', label.id).execute();
           return done();
@@ -401,7 +407,7 @@ export const manageProject = defineOperation({
             .where('name', '=', input.name)
             .where('id', '!=', label.id)
             .executeTakeFirst();
-          if (clash) throw new LanesError('conflict', `${project.key} already has a label with that name. Pick another name.`);
+          if (clash) throw new ToralaneError('conflict', `${project.key} already has a label with that name. Pick another name.`);
         }
         if (input.name || input.colour) {
           await ctx.db

@@ -58,7 +58,7 @@ export default function Search() {
 
   return (
     <main id="main" class="mx-auto w-full max-w-4xl p-6">
-      <Title>Search - Lanes</Title>
+      <Title>Search - Toralane</Title>
       <h1 class="text-2xl font-semibold">Search tasks</h1>
       <form class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={submit}>
         <div class="sm:col-span-2 lg:col-span-3">

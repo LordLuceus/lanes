@@ -36,7 +36,7 @@ export default function ProjectBoard(props: RouteProps<'/p/:key'>) {
         // No result at all means a redirect to sign-in is under way: render nothing.
         <Show when={result()}>
           <main id="main" class="p-6">
-            <Title>Project not found - Lanes</Title>
+            <Title>Project not found - Toralane</Title>
             <h1 class="text-xl font-semibold">Project not found</h1>
             <p class="mt-2 text-muted">This project doesn't exist, or you don't have access to it. An admin can grant access.</p>
             <p class="mt-2">
@@ -51,7 +51,7 @@ export default function ProjectBoard(props: RouteProps<'/p/:key'>) {
       {(data) => (
         <div class="flex h-full">
           <main id="main" class="flex min-h-0 min-w-0 flex-1 flex-col">
-            <Title>{`${data().project.name} - Lanes`}</Title>
+            <Title>{`${data().project.name} - Toralane`}</Title>
             <div class="flex flex-wrap items-start justify-between gap-2 px-4 pt-4">
               <div>
                 <h1 class="text-xl font-semibold">

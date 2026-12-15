@@ -1,4 +1,4 @@
-# Lanes
+# Toralane
 
 An agent-first Kanban board: people use the web UI, agents use the MCP server, and both go through one service layer with the same accounts and permissions. The full design is in [SPEC.md](SPEC.md).
 
@@ -22,24 +22,24 @@ Requires Node 24 and PostgreSQL.
 ```bash
 pnpm install
 cp .env.example .env          # set DATABASE_URL and BETTER_AUTH_SECRET
-createdb lanes && createdb lanes_test
-pnpm db:migrate            # Lanes tables, then Better Auth's `auth` schema
+createdb toralane && createdb toralane_test
+pnpm db:migrate            # Toralane tables, then Better Auth's `auth` schema
 pnpm dev                   # http://localhost:3000
 ```
 
 The first visit shows a setup form that creates the first admin. After that, admins create accounts: there is no public sign-up.
 
-| Script                                        | Purpose                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `pnpm dev`                                    | Dev server with SSR                                                            |
-| `pnpm build` / `pnpm start`                   | Production build and Node server                                               |
-| `pnpm test`                                   | Vitest: service layer, REST and MCP against `lanes_test`, plus component tests |
-| `pnpm format` / `pnpm format:check`           | oxfmt: rewrite files, or only verify them                                      |
-| `pnpm lint` / `pnpm typecheck`                | oxlint over the whole repo, and `tsc`                                          |
-| `pnpm check`                                  | Format check, lint and typecheck in one go                                     |
-| `pnpm db:migrate`                             | Run migrations                                                                 |
-| `pnpm db:codegen`                             | Regenerate `src/core/db/types.gen.ts` after a migration                        |
-| `pnpm project:export` / `pnpm project:import` | Move one project between instances (see Deploying)                             |
+| Script                                        | Purpose                                                                           |
+| --------------------------------------------- | --------------------------------------------------------------------------------- |
+| `pnpm dev`                                    | Dev server with SSR                                                               |
+| `pnpm build` / `pnpm start`                   | Production build and Node server                                                  |
+| `pnpm test`                                   | Vitest: service layer, REST and MCP against `toralane_test`, plus component tests |
+| `pnpm format` / `pnpm format:check`           | oxfmt: rewrite files, or only verify them                                         |
+| `pnpm lint` / `pnpm typecheck`                | oxlint over the whole repo, and `tsc`                                             |
+| `pnpm check`                                  | Format check, lint and typecheck in one go                                        |
+| `pnpm db:migrate`                             | Run migrations                                                                    |
+| `pnpm db:codegen`                             | Regenerate `src/core/db/types.gen.ts` after a migration                           |
+| `pnpm project:export` / `pnpm project:import` | Move one project between instances (see Deploying)                                |
 
 Checks run in two places:
 
@@ -51,27 +51,27 @@ The package manager is [pnpm](https://pnpm.io), pinned by the `packageManager` f
 - `minimumReleaseAge: 4320`: a version can only be installed once it has been published for three days, transitive dependencies included. If you need a newer one urgently, list it under `minimumReleaseAgeExclude`.
 - Dependencies can't run build scripts or install agent skills unless approved there. When an install stops on a new request, review it with `pnpm approve`.
 
-`pnpm db:migrate` first backs the database up with `pnpm db:backup` (to `~/lanes-backups`, newest 30 kept; set `BACKUP_DIR` to change it). To restore: `pg_restore --clean --if-exists -d "$DATABASE_URL" <file>`.
+`pnpm db:migrate` first backs the database up with `pnpm db:backup` (to `~/toralane-backups`, newest 30 kept; set `BACKUP_DIR` to change it). To restore: `pg_restore --clean --if-exists -d "$DATABASE_URL" <file>`.
 
-Tests use the database in `TEST_DATABASE_URL` (default `postgres://lanes@127.0.0.1:5432/lanes_test`) and truncate it between tests. They refuse to run unless the database name ends in `_test`.
+Tests use the database in `TEST_DATABASE_URL` (default `postgres://toralane@127.0.0.1:5432/toralane_test`) and truncate it between tests. They refuse to run unless the database name ends in `_test`.
 
 ## Connecting an agent
 
 Create a token on the **Account** page (or `POST /api/v1/tokens`). For an agent that should not share your permissions, have an admin create a dedicated account and token:
 
 ```bash
-curl -X POST $LANES/api/v1/accounts -H "Authorization: Bearer $ADMIN_TOKEN" \
+curl -X POST $TORALANE/api/v1/accounts -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H 'content-type: application/json' -d '{"username":"build-bot","name":"Build bot","is_agent":true}'
-curl -X PUT $LANES/api/v1/accounts/build-bot/grants/WEB -H "Authorization: Bearer $ADMIN_TOKEN" \
+curl -X PUT $TORALANE/api/v1/accounts/build-bot/grants/WEB -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H 'content-type: application/json' -d '{"level":"write"}'
-curl -X POST $LANES/api/v1/tokens -H "Authorization: Bearer $ADMIN_TOKEN" \
+curl -X POST $TORALANE/api/v1/tokens -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H 'content-type: application/json' -d '{"name":"CI agent","username":"build-bot"}'
 ```
 
 Then point an MCP client at `https://your-host/mcp` with `Authorization: Bearer <token>`, or use the stdio wrapper for local clients:
 
 ```bash
-LANES_URL=https://your-host LANES_TOKEN=lanes_pat_... node scripts/mcp-stdio.mjs
+TORALANE_URL=https://your-host TORALANE_TOKEN=toralane_pat_... node scripts/mcp-stdio.mjs
 ```
 
 `/mcp` and `/api/v1` accept bearer tokens only, never the browser session cookie.
@@ -107,7 +107,7 @@ Production runs from a Docker image: the `Dockerfile` builds it in stages (compi
 
 The server needs Docker with the compose plugin, and a reverse proxy that provides HTTPS and forwards to `127.0.0.1:3000`.
 
-1. Make a folder for Lanes on the server (for example `/srv/lanes`) and copy `compose.yaml` and `.env.production.example` into it, the latter as `.env`.
+1. Make a folder for Toralane on the server (for example `/srv/toralane`) and copy `compose.yaml` and `.env.production.example` into it, the latter as `.env`.
 2. Fill in `.env`: `APP_URL` (the public address), `BETTER_AUTH_SECRET` and `POSTGRES_PASSWORD`.
 3. Run `docker compose up -d`. The app applies database migrations each time it starts, then serves.
 4. Open the site: the first visit shows the setup form that creates the first admin.
@@ -118,28 +118,28 @@ Without a published image yet, `docker compose up -d --build` builds one from a 
 
 Publishing a GitHub release runs `.github/workflows/release.yml`, which:
 
-1. builds the image and pushes it to `ghcr.io/lordluceus/lanes` under the release tag (and `latest`);
+1. builds the image and pushes it to `ghcr.io/lordluceus/toralane` under the release tag (and `latest`);
 2. copies `compose.yaml` to the server over SSH;
-3. backs the database up to `backups/before-<tag>.dump` in the Lanes folder (the newest 30 are kept);
-4. sets `LANES_VERSION` in the server's `.env` to the tag, pulls the image and restarts, waiting until the app is healthy.
+3. backs the database up to `backups/before-<tag>.dump` in the Toralane folder (the newest 30 are kept);
+4. sets `TORALANE_VERSION` in the server's `.env` to the tag, pulls the image and restarts, waiting until the app is healthy.
 
 Pre-releases are built and pushed but not deployed. The deploy job needs these repository settings (Settings, Secrets and variables, Actions):
 
 | Name                 | Kind     | Value                                                                 |
 | -------------------- | -------- | --------------------------------------------------------------------- |
 | `DEPLOY_HOST`        | secret   | Server hostname or address                                            |
-| `DEPLOY_USER`        | secret   | SSH user that may run `docker compose` in the Lanes folder            |
+| `DEPLOY_USER`        | secret   | SSH user that may run `docker compose` in the Toralane folder         |
 | `DEPLOY_SSH_KEY`     | secret   | Private key for that user (a key made only for deploys)               |
 | `DEPLOY_KNOWN_HOSTS` | secret   | The server's host key line: the output of `ssh-keyscan <DEPLOY_HOST>` |
-| `DEPLOY_PATH`        | variable | The Lanes folder on the server, e.g. `/srv/lanes`                     |
+| `DEPLOY_PATH`        | variable | The Toralane folder on the server, e.g. `/srv/toralane`               |
 
 The job runs in a GitHub environment named `production`, so you can require a manual approval there. If the image is private, run `docker login ghcr.io` once on the server with a token that can read packages.
 
-To restore a backup: `docker compose exec -T db pg_restore -U lanes --clean --if-exists -d lanes < backups/<file>.dump`.
+To restore a backup: `docker compose exec -T db pg_restore -U toralane --clean --if-exists -d toralane < backups/<file>.dump`.
 
 ### Moving a project between instances
 
-`pnpm project:export <KEY>` writes one project (columns, labels, tasks, comments, grants) to a JSON file in `~/lanes-backups`. People are included as usernames only: no passwords, tokens or email addresses.
+`pnpm project:export <KEY>` writes one project (columns, labels, tasks, comments, grants) to a JSON file in `~/toralane-backups`. People are included as usernames only: no passwords, tokens or email addresses.
 
 To import it into a production instance, first create accounts there with the same usernames, then:
 

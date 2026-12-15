@@ -4,7 +4,7 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 
-import { LanesError } from './errors';
+import { ToralaneError } from './errors';
 import {
   changePassword,
   createToken,
@@ -21,7 +21,7 @@ import { addComment, archiveTask, createTask, getBoard, getTask, moveTask, resto
 import type { Caller, ClientInfo, Deps, Operation } from './types';
 
 export type { AccountInfo, Caller, ClientInfo, Deps, Operation } from './types';
-export { LanesError } from './errors';
+export { ToralaneError } from './errors';
 
 /** Every operation, in catalogue order (SPEC §6.3). Add new ones here. */
 export const operations: Operation<any, any>[] = [
@@ -46,12 +46,12 @@ export const operations: Operation<any, any>[] = [
 ];
 const byName = new Map(operations.map((op) => [op.name, op]));
 
-function validationError(error: z.ZodError): LanesError {
+function validationError(error: z.ZodError): ToralaneError {
   const issues = error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message));
-  return new LanesError('validation_failed', `${issues.join('; ')}. Fix the input and try again.`);
+  return new ToralaneError('validation_failed', `${issues.join('; ')}. Fix the input and try again.`);
 }
 
-export function createLanes(deps: Deps) {
+export function createToralane(deps: Deps) {
   const { db } = deps;
 
   async function callerFor(username: string, client: ClientInfo): Promise<Caller> {
@@ -68,10 +68,10 @@ export function createLanes(deps: Deps) {
      */
     async execute(caller: Caller, name: string, input: unknown): Promise<unknown> {
       const op = byName.get(name);
-      if (!op) throw new LanesError('not_found', `Unknown operation ${name}.`);
+      if (!op) throw new ToralaneError('not_found', `Unknown operation ${name}.`);
       const row = await db.selectFrom('account').selectAll().where('id', '=', caller.account.id).executeTakeFirst();
       if (!row || !row.active) {
-        throw new LanesError('permission_denied', 'This account has been deactivated. Ask an admin to reactivate it.');
+        throw new ToralaneError('permission_denied', 'This account has been deactivated. Ask an admin to reactivate it.');
       }
       const fresh: Caller = { account: toAccountInfo(row), client: caller.client };
       try {
@@ -91,7 +91,7 @@ export function createLanes(deps: Deps) {
         await sql`select pg_advisory_xact_lock(4242)`.execute(trx);
         const existing = await trx.selectFrom('account').select('id').limit(1).executeTakeFirst();
         if (existing) {
-          throw new LanesError('permission_denied', 'This instance is already set up. Ask an admin to create an account for you.');
+          throw new ToralaneError('permission_denied', 'This instance is already set up. Ask an admin to create an account for you.');
         }
         const account = await insertAccount(trx, deps, { ...input, role: 'admin', is_agent: false });
         return { account, client: { kind: 'system', name: 'setup' } as ClientInfo };
@@ -119,4 +119,4 @@ export function createLanes(deps: Deps) {
   };
 }
 
-export type Lanes = ReturnType<typeof createLanes>;
+export type Toralane = ReturnType<typeof createToralane>;

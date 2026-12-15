@@ -7,7 +7,7 @@ import { Markdown } from './Markdown';
 function html(text: string) {
   const { container } = render(() => <Markdown text={text} />);
   flush();
-  return container.querySelector('.prose-lanes')!;
+  return container.querySelector('.prose-toralane')!;
 }
 
 describe('<Markdown />', () => {

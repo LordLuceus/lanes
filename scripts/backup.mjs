@@ -12,7 +12,7 @@ const KEEP = 30;
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is not set');
 const name = new URL(url).pathname.slice(1);
-const dir = process.env.BACKUP_DIR ?? join(homedir(), 'lanes-backups');
+const dir = process.env.BACKUP_DIR ?? join(homedir(), 'toralane-backups');
 
 // pg_dump is often not on PATH (Debian keeps it under /usr/lib/postgresql/<version>/bin).
 function findPgDump() {

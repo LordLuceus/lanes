@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { requireRole, roleAccess, type ProjectAccess } from '../access';
 import type { Account } from '../db/types.gen';
-import { LanesError } from '../errors';
+import { ToralaneError } from '../errors';
 import { nameInput, projectKeyInput, usernameInput } from '../shared';
 import { READ, ROLES, defineOperation, type AccountInfo, type Caller, type ClientInfo, type Ctx, type Deps, type Role } from '../types';
 
@@ -85,7 +85,7 @@ const actions = z.discriminatedUnion('action', [
 
 async function findAccount(ctx: Ctx, username: string) {
   const row = await ctx.db.selectFrom('account').selectAll().where('username', '=', username).executeTakeFirst();
-  if (!row) throw new LanesError('not_found', 'Account not found. Use the list_accounts action to see every account.');
+  if (!row) throw new ToralaneError('not_found', 'Account not found. Use the list_accounts action to see every account.');
   return row;
 }
 
@@ -98,7 +98,7 @@ async function assertAnotherAdmin(ctx: Ctx, leaving: string) {
     .where('id', '!=', leaving)
     .executeTakeFirst();
   if (!other) {
-    throw new LanesError('validation_failed', 'An instance must always have at least one admin. Make another account an admin first.');
+    throw new ToralaneError('validation_failed', 'An instance must always have at least one admin. Make another account an admin first.');
   }
 }
 
@@ -108,17 +108,17 @@ export async function insertAccount(
   input: { username: string; name: string; email?: string; password?: string; role: Role; is_agent: boolean },
 ): Promise<AccountInfo> {
   if (input.password && !input.email) {
-    throw new LanesError('validation_failed', 'email: required with a password, because people sign in with email and password.');
+    throw new ToralaneError('validation_failed', 'email: required with a password, because people sign in with email and password.');
   }
   const clash = await db
     .selectFrom('account')
     .select('id')
     .where((eb) => eb.or([eb('username', '=', input.username), ...(input.email ? [eb('email', '=', input.email)] : [])]))
     .executeTakeFirst();
-  if (clash) throw new LanesError('conflict', 'An account with that username or email already exists. Pick another.');
+  if (clash) throw new ToralaneError('conflict', 'An account with that username or email already exists. Pick another.');
   let authUserId: string | null = null;
   if (input.password) {
-    if (!deps.credentials) throw new LanesError('validation_failed', 'password: sign-in credentials are not available here.');
+    if (!deps.credentials) throw new ToralaneError('validation_failed', 'password: sign-in credentials are not available here.');
     authUserId = await deps.credentials.createUser({ email: input.email!, name: input.name, password: input.password });
   }
   const row = await db
@@ -137,7 +137,7 @@ export async function insertAccount(
 }
 
 function requireCredentials(ctx: Ctx) {
-  if (!ctx.deps.credentials) throw new LanesError('validation_failed', 'password: sign-in credentials are not available here.');
+  if (!ctx.deps.credentials) throw new ToralaneError('validation_failed', 'password: sign-in credentials are not available here.');
   return ctx.deps.credentials;
 }
 
@@ -154,16 +154,16 @@ export const changePassword = defineOperation({
     const credentials = requireCredentials(ctx);
     const row = await ctx.db.selectFrom('account').select('auth_user_id').where('id', '=', ctx.caller.account.id).executeTakeFirstOrThrow();
     if (!row.auth_user_id) {
-      throw new LanesError(
+      throw new ToralaneError(
         'validation_failed',
         'This account has no password: it works through tokens. An admin can set one if it has an email.',
       );
     }
     if (!(await credentials.verifyPassword(row.auth_user_id, input.current_password))) {
-      throw new LanesError('permission_denied', 'The current password is not correct. Nothing was changed.');
+      throw new ToralaneError('permission_denied', 'The current password is not correct. Nothing was changed.');
     }
     if (input.new_password === input.current_password) {
-      throw new LanesError('validation_failed', 'new_password: must be different from the current password.');
+      throw new ToralaneError('validation_failed', 'new_password: must be different from the current password.');
     }
     await credentials.setPassword(row.auth_user_id, input.new_password, ctx.caller.client.session);
     return { changed: true as const };
@@ -233,7 +233,7 @@ export const manageAccess = defineOperation({
           return { account: publicAccount(toAccountInfo(target)) };
         }
         if (!target.email) {
-          throw new LanesError(
+          throw new ToralaneError(
             'validation_failed',
             'That account has no email, so it cannot sign in with a password. It works through tokens instead.',
           );
@@ -250,7 +250,7 @@ export const manageAccess = defineOperation({
       case 'set_role': {
         const target = await findAccount(ctx, input.username);
         if (target.id === ctx.caller.account.id) {
-          throw new LanesError('permission_denied', 'No account can change its own role. Ask another admin.');
+          throw new ToralaneError('permission_denied', 'No account can change its own role. Ask another admin.');
         }
         if (target.role === 'admin' && input.role !== 'admin' && target.active) await assertAnotherAdmin(ctx, target.id);
         const row = await ctx.db
@@ -282,9 +282,9 @@ export const manageAccess = defineOperation({
           .where('key', '=', input.project)
           .where('archived_at', 'is', null)
           .executeTakeFirst();
-        if (!project) throw new LanesError('not_found', `Project ${input.project} not found. Use list_projects to see every project.`);
+        if (!project) throw new ToralaneError('not_found', `Project ${input.project} not found. Use list_projects to see every project.`);
         if (target.role !== 'member') {
-          throw new LanesError(
+          throw new ToralaneError(
             'validation_failed',
             `That account is a${target.role === 'admin' ? 'n admin' : ' manager'} and already has full access to every project by role. Grants apply to members only.`,
           );
@@ -306,7 +306,9 @@ export const manageAccess = defineOperation({
 
 // --- Personal access tokens (SPEC §5.4) ---------------------------------------
 
-const TOKEN_PREFIX = 'lanes_pat_';
+const TOKEN_PREFIX = 'toralane_pat_';
+// Tokens issued while the project was called Lanes keep working.
+const LEGACY_TOKEN_PREFIX = 'lanes_pat_';
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export const createToken = defineOperation({
@@ -406,7 +408,7 @@ export const revokeToken = defineOperation({
     const row = await ctx.db.selectFrom('access_token').select(['id', 'account_id']).where('id', '=', input.id).executeTakeFirst();
     // Another account's token is invisible to everyone but admins.
     if (!row || (row.account_id !== self.id && self.role !== 'admin')) {
-      throw new LanesError('not_found', 'Token not found. Use list_tokens to see your tokens.');
+      throw new ToralaneError('not_found', 'Token not found. Use list_tokens to see your tokens.');
     }
     await ctx.db
       .updateTable('access_token')
@@ -420,7 +422,7 @@ export const revokeToken = defineOperation({
 
 /** Resolves a bearer token to its caller, or null if it is unknown, revoked, expired or its account is inactive. */
 export async function resolveToken(db: Deps['db'], token: string): Promise<Caller | null> {
-  if (!token.startsWith(TOKEN_PREFIX)) return null;
+  if (!token.startsWith(TOKEN_PREFIX) && !token.startsWith(LEGACY_TOKEN_PREFIX)) return null;
   const row = await db
     .selectFrom('access_token as t')
     .innerJoin('account as a', 'a.id', 't.account_id')

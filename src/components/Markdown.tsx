@@ -31,7 +31,7 @@ export function Markdown(props: { text: string; class?: string }) {
     },
   );
   return (
-    <div ref={el} class={['prose-lanes text-sm break-words whitespace-pre-wrap', props.class]}>
+    <div ref={el} class={['prose-toralane text-sm break-words whitespace-pre-wrap', props.class]}>
       {props.text}
     </div>
   );

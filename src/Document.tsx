@@ -9,7 +9,7 @@ export default function Document(props: ParentProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
         <link rel="icon" href="/favicon.ico" />
-        <title>Lanes</title>
+        <title>Toralane</title>
         <HydrationScript />
       </head>
       <body>{props.children}</body>

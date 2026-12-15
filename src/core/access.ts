@@ -2,7 +2,7 @@
 import type { Selectable } from 'kysely';
 
 import type { Project } from './db/types.gen';
-import { LanesError } from './errors';
+import { ToralaneError } from './errors';
 import type { AccountInfo, Ctx, Role } from './types';
 
 export type ProjectAccess = 'none' | 'read' | 'write' | 'manage';
@@ -30,7 +30,7 @@ export async function projectAccess(db: Ctx['db'], account: Pick<AccountInfo, 'i
 export type ProjectRow = Selectable<Project> & { access: ProjectAccess };
 
 export const projectNotFound = (key: string) =>
-  new LanesError('not_found', `Project ${key} not found. Use list_projects to see the projects you can access.`);
+  new ToralaneError('not_found', `Project ${key} not found. Use list_projects to see the projects you can access.`);
 
 /**
  * Loads a live project and checks the caller's access. A project the caller
@@ -50,12 +50,12 @@ export function assertAccess(ctx: Ctx, have: ProjectAccess, need: Exclude<Projec
   if (atLeast(have, need)) return;
   const role = ctx.caller.account.role;
   if (need === 'manage') {
-    throw new LanesError(
+    throw new ToralaneError(
       'permission_denied',
       `${action} needs the manager or admin role; your role is ${role}. Ask a manager or admin to do this.`,
     );
   }
-  throw new LanesError(
+  throw new ToralaneError(
     'permission_denied',
     `${action} needs a ${need} grant on ${key}; you have ${have} access. Ask an admin for a ${need} grant.`,
   );
@@ -65,5 +65,5 @@ export function requireRole(ctx: Ctx, need: 'manager' | 'admin', action: string)
   const role = ctx.caller.account.role;
   if (role === 'admin' || (need === 'manager' && role === 'manager')) return;
   const needed = need === 'admin' ? 'the admin role' : 'the manager or admin role';
-  throw new LanesError('permission_denied', `${action} needs ${needed}; your role is ${role}.`);
+  throw new ToralaneError('permission_denied', `${action} needs ${needed}; your role is ${role}.`);
 }

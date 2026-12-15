@@ -2,7 +2,7 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 
-import { LanesError } from './errors';
+import { ToralaneError } from './errors';
 import type { Ctx } from './types';
 
 export const projectKeyInput = z
@@ -47,7 +47,7 @@ export function decodeCursor<T>(cursor: string, check: (v: unknown) => v is T): 
   } catch {
     // fall through
   }
-  throw new LanesError('validation_failed', 'cursor: not a cursor returned by this tool. Omit it to start from the first page.');
+  throw new ToralaneError('validation_failed', 'cursor: not a cursor returned by this tool. Omit it to start from the first page.');
 }
 
 /**

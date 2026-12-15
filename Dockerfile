@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Production image for Lanes. Three stages keep the final image small:
+# Production image for Toralane. Three stages keep the final image small:
 # build (all dependencies, compiles the app), prod-deps (runtime dependencies
 # only) and runtime (what actually ships).
 

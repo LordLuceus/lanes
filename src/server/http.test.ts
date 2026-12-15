@@ -12,7 +12,7 @@ let tokens: Record<'admin' | 'manager' | 'writer' | 'reader' | 'outsider', strin
 
 beforeEach(async () => {
   w = await makeWorld();
-  http = createHttp({ lanes: w.lanes, appUrl: 'http://lanes.test' });
+  http = createHttp({ toralane: w.toralane, appUrl: 'http://toralane.test' });
   tokens = {} as typeof tokens;
   for (const who of ['admin', 'manager', 'writer', 'reader', 'outsider'] as const) {
     tokens[who] = (await w.run(w[who], 'create_token', { name: `${who} script` })).token;
@@ -21,7 +21,7 @@ beforeEach(async () => {
 
 async function api(who: keyof typeof tokens | null, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const res = await http.handle(
-    new Request(`http://lanes.test/api/v1${path}`, {
+    new Request(`http://toralane.test/api/v1${path}`, {
       method,
       headers: {
         ...(who ? { authorization: `Bearer ${tokens[who]}` } : {}),
@@ -37,15 +37,17 @@ async function api(who: keyof typeof tokens | null, method: string, path: string
 
 describe('REST API', () => {
   it('ignores paths it does not own', async () => {
-    expect(await http.handle(new Request('http://lanes.test/'))).toBeNull();
-    expect(await http.handle(new Request('http://lanes.test/p/WEB'))).toBeNull();
+    expect(await http.handle(new Request('http://toralane.test/'))).toBeNull();
+    expect(await http.handle(new Request('http://toralane.test/p/WEB'))).toBeNull();
   });
 
   it('requires credentials', async () => {
     const res = await api(null, 'GET', '/whoami');
     expect(res.status).toBe(401);
     expect(res.headers.get('www-authenticate')).toMatch(/^Bearer/);
-    const bad = await http.handle(new Request('http://lanes.test/api/v1/whoami', { headers: { authorization: 'Bearer lanes_pat_wrong' } }));
+    const bad = await http.handle(
+      new Request('http://toralane.test/api/v1/whoami', { headers: { authorization: 'Bearer toralane_pat_wrong' } }),
+    );
     expect(bad!.status).toBe(401);
   });
 
@@ -104,7 +106,8 @@ describe('REST API', () => {
     expect(set.status).toBe(200);
     expect((await api('manager', 'POST', '/accounts/pia/password', { password: 'set-by-manager' })).status).toBe(403);
 
-    const piaToken = (await w.run(await w.lanes.callerFor('pia', { kind: 'system', name: 'test' }), 'create_token', { name: 'pia' })).token;
+    const piaToken = (await w.run(await w.toralane.callerFor('pia', { kind: 'system', name: 'test' }), 'create_token', { name: 'pia' }))
+      .token;
     tokens = { ...tokens, pia: piaToken } as typeof tokens;
     const wrong = await api('pia' as never, 'POST', '/account/password', {
       current_password: 'first-password',
@@ -188,7 +191,7 @@ describe('MCP endpoint', () => {
   async function connect(who: keyof typeof tokens) {
     const client = new Client({ name: 'test-agent', version: '1.0.0' });
     await client.connect(
-      new StreamableHTTPClientTransport(new URL('http://lanes.test/mcp'), {
+      new StreamableHTTPClientTransport(new URL('http://toralane.test/mcp'), {
         fetch: async (url, init) => (await http.handle(new Request(url, init)))!,
         requestInit: { headers: { authorization: `Bearer ${tokens[who]}` } },
       }),
@@ -201,14 +204,14 @@ describe('MCP endpoint', () => {
   };
 
   it('rejects requests without a valid token', async () => {
-    const res = await http.handle(new Request('http://lanes.test/mcp', { method: 'POST', body: '{}' }));
+    const res = await http.handle(new Request('http://toralane.test/mcp', { method: 'POST', body: '{}' }));
     expect(res!.status).toBe(401);
     expect(res!.headers.get('www-authenticate')).toMatch(/^Bearer/);
   });
 
   it('validates the Origin header', async () => {
     const res = await http.handle(
-      new Request('http://lanes.test/mcp', {
+      new Request('http://toralane.test/mcp', {
         method: 'POST',
         headers: { origin: 'https://evil.example', authorization: `Bearer ${tokens.writer}` },
         body: '{}',

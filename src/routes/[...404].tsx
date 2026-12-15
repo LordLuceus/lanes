@@ -9,7 +9,7 @@ export const route = {
 export default function NotFound() {
   return (
     <main id="main" class="p-6">
-      <Title>Not found - Lanes</Title>
+      <Title>Not found - Toralane</Title>
       <h1 class="text-xl font-semibold">Page not found</h1>
       <p class="mt-2">
         <a class="text-accent underline" href="/">

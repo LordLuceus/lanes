@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 
 import { createDb } from '../src/core/db/client';
-import { LanesError } from '../src/core/errors';
+import { ToralaneError } from '../src/core/errors';
 import { importProject } from '../src/core/transfer';
 
 const args = process.argv.slice(2);
@@ -34,7 +34,7 @@ try {
         : ''),
   );
 } catch (e) {
-  console.error(e instanceof SyntaxError ? 'That file is not valid JSON.' : e instanceof LanesError ? e.message : e);
+  console.error(e instanceof SyntaxError ? 'That file is not valid JSON.' : e instanceof ToralaneError ? e.message : e);
   process.exitCode = 1;
 } finally {
   await db.destroy();

@@ -3,7 +3,7 @@
 import 'server-only';
 import { env } from 'virtual:solid-env/server';
 
-import { createLanes, type Caller } from '../core';
+import { createToralane, type Caller } from '../core';
 import { createDb } from '../core/db/client';
 import { createAuth, credentialsPort } from './auth-factory';
 import { createHttp } from './http';
@@ -13,13 +13,13 @@ const trustedOrigins = env.TRUSTED_ORIGINS.split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 export const auth = createAuth({ db, secret: env.BETTER_AUTH_SECRET, baseURL: env.APP_URL, trustedOrigins });
-export const lanes = createLanes({ db, credentials: credentialsPort(auth) });
+export const toralane = createToralane({ db, credentials: credentialsPort(auth) });
 
 /** The caller behind a browser session cookie, or null. */
 export async function sessionCaller(request: Request): Promise<Caller | null> {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return null;
-  return lanes.callerForAuthUser(session.user.id, { kind: 'web', name: 'web UI', session: session.session.token });
+  return toralane.callerForAuthUser(session.user.id, { kind: 'web', name: 'web UI', session: session.session.token });
 }
 
-export const http = createHttp({ lanes, appUrl: env.APP_URL });
+export const http = createHttp({ toralane, appUrl: env.APP_URL });

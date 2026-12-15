@@ -4,8 +4,8 @@
 import { query } from '@solidjs/router';
 import { getRequestEvent, redirect } from '@solidjs/web';
 
-import { LanesError } from '../core/errors';
-import { lanes, sessionCaller } from '../server/runtime';
+import { ToralaneError } from '../core/errors';
+import { toralane, sessionCaller } from '../server/runtime';
 import type {
   AccountList,
   BoardData,
@@ -27,9 +27,9 @@ async function call<T>(op: string, input: unknown = {}): Promise<Result<T>> {
   const caller = await sessionCaller(getRequestEvent()!.request);
   if (!caller) throw redirect('/login');
   try {
-    return { ok: true, data: (await lanes.execute(caller, op, input)) as T };
+    return { ok: true, data: (await toralane.execute(caller, op, input)) as T };
   } catch (e) {
-    if (e instanceof LanesError) return { ok: false, error: e.toJSON() };
+    if (e instanceof ToralaneError) return { ok: false, error: e.toJSON() };
     throw e;
   }
 }
@@ -40,18 +40,18 @@ async function call<T>(op: string, input: unknown = {}): Promise<Result<T>> {
 export const getSession = query(async () => {
   'use server';
   const caller = await sessionCaller(getRequestEvent()!.request);
-  if (!caller) return { me: null, needsSetup: await lanes.needsSetup() };
-  return { me: (await lanes.execute(caller, 'whoami', {})) as WhoAmI, needsSetup: false };
+  if (!caller) return { me: null, needsSetup: await toralane.needsSetup() };
+  return { me: (await toralane.execute(caller, 'whoami', {})) as WhoAmI, needsSetup: false };
 }, 'session');
 
 /** First-run setup: creates the first admin account. */
 export async function setupAdmin(input: { username: string; name: string; email: string; password: string }): Promise<Result<true>> {
   'use server';
   try {
-    await lanes.bootstrapAdmin(input);
+    await toralane.bootstrapAdmin(input);
     return { ok: true, data: true };
   } catch (e) {
-    if (e instanceof LanesError) return { ok: false, error: e.toJSON() };
+    if (e instanceof ToralaneError) return { ok: false, error: e.toJSON() };
     throw e;
   }
 }

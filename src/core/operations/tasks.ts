@@ -2,7 +2,7 @@ import { sql, type RawBuilder } from 'kysely';
 import { z } from 'zod';
 
 import { assertAccess, atLeast, projectAccess, requireProject, roleAccess, type ProjectAccess, type ProjectRow } from '../access';
-import { LanesError } from '../errors';
+import { ToralaneError } from '../errors';
 import { dateInput, decodeCursor, encodeCursor, idempotent, pageInput, projectKeyInput, taskIdInput } from '../shared';
 import { CATEGORIES, PRIORITIES, READ, defineOperation, type Category, type Ctx, type Priority } from '../types';
 import { listColumns, projectDetail, type ColumnRow } from './projects';
@@ -90,7 +90,7 @@ const splitId = (id: string) => {
   return { key: id.slice(0, i), seq: Number(id.slice(i + 1)) };
 };
 
-const taskNotFound = (id: string) => new LanesError('not_found', `Task ${id} not found. Use search_tasks to find tasks you can access.`);
+const taskNotFound = (id: string) => new ToralaneError('not_found', `Task ${id} not found. Use search_tasks to find tasks you can access.`);
 
 /**
  * Loads a task by its display id and checks access to its project. For
@@ -121,10 +121,10 @@ async function reload(ctx: Ctx, uuid: string): Promise<TaskRow> {
 
 function assertEditable(task: TaskRow, expectedVersion: number | undefined) {
   if (task.archived_at) {
-    throw new LanesError('validation_failed', `${task.id} is archived and can't be changed. A manager or admin can restore it.`);
+    throw new ToralaneError('validation_failed', `${task.id} is archived and can't be changed. A manager or admin can restore it.`);
   }
   if (expectedVersion !== undefined && expectedVersion !== task.version) {
-    throw new LanesError(
+    throw new ToralaneError(
       'conflict',
       `${task.id} has changed: it is at version ${task.version}, not ${expectedVersion}. Re-apply your change to the current state included here, passing expected_version ${task.version}.`,
       summary(task),
@@ -139,7 +139,7 @@ function resolveColumn(columns: ColumnRow[], ref: string, key: string): ColumnRo
   const wanted = ref.trim().toLowerCase();
   const col = columns.find((c) => c.name.toLowerCase() === wanted) ?? columns.find((c) => c.category === wanted);
   if (!col) {
-    throw new LanesError(
+    throw new ToralaneError(
       'validation_failed',
       `column: ${key} has no column with that name or category. Call get_project to see its columns.`,
     );
@@ -156,7 +156,7 @@ async function resolveAssignee(ctx: Ctx, username: string, project: { id: string
     .executeTakeFirst();
   const access = account ? await projectAccess(ctx.db, { id: account.id, role: account.role as never }, project.id) : 'none';
   if (!account || !atLeast(access, 'write')) {
-    throw new LanesError(
+    throw new ToralaneError(
       'validation_failed',
       `assignee: must be an active account with write access to ${project.key}. Call get_project to see who has access.`,
     );
@@ -170,7 +170,7 @@ async function setLabels(ctx: Ctx, taskUuid: string, project: { id: string; key:
     ? await ctx.db.selectFrom('label').select(['id', 'name']).where('project_id', '=', project.id).where('name', 'in', unique).execute()
     : [];
   if (found.length !== unique.length) {
-    throw new LanesError(
+    throw new ToralaneError(
       'validation_failed',
       `labels: ${unique.length - found.length} of the given labels don't exist in ${project.key}. Call get_project to see its labels.`,
     );
@@ -208,7 +208,7 @@ async function rankIn(ctx: Ctx, column: ColumnRow, moving: string | null, place:
     if (anchorId) {
       const i = rows.findIndex((t) => t.seq === splitId(anchorId).seq);
       if (i < 0 || splitId(anchorId).key !== key) {
-        throw new LanesError('validation_failed', `${place.before ? 'before' : 'after'}: ${anchorId} is not in ${column.name}.`);
+        throw new ToralaneError('validation_failed', `${place.before ? 'before' : 'after'}: ${anchorId} is not in ${column.name}.`);
       }
       const lo = place.before ? rows[i - 1]?.position : rows[i].position;
       const hi = place.before ? rows[i].position : rows[i + 1]?.position;
@@ -253,7 +253,10 @@ const blockedReason = z
   .max(500)
   .describe('Why the task is stalled; required when the column is in the `blocked` category');
 const needsReason = () =>
-  new LanesError('validation_failed', 'blocked_reason: required when moving a task into a `blocked` column. Say why the task is stalled.');
+  new ToralaneError(
+    'validation_failed',
+    'blocked_reason: required when moving a task into a `blocked` column. Say why the task is stalled.',
+  );
 
 // --- Operations -----------------------------------------------------------------
 

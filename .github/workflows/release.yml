@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/lordluceus/lanes
+  IMAGE: ghcr.io/lordluceus/toralane
 
 jobs:
   image:
@@ -84,14 +84,14 @@ jobs:
           # Back the database up before the new version migrates it (skipped on the very first deploy).
           if docker compose ps --status running --services 2>/dev/null | grep -qx db; then
             mkdir -p backups
-            docker compose exec -T db pg_dump -U lanes --format=custom lanes > "backups/before-$TAG.dump"
+            docker compose exec -T db pg_dump -U toralane --format=custom toralane > "backups/before-$TAG.dump"
             ls -1t backups/*.dump | tail -n +31 | xargs -r rm --
           fi
           # Pin the version in .env so a restart keeps running this release.
-          if grep -q '^LANES_VERSION=' .env; then
-            sed -i "s|^LANES_VERSION=.*|LANES_VERSION=$TAG|" .env
+          if grep -q '^TORALANE_VERSION=' .env; then
+            sed -i "s|^TORALANE_VERSION=.*|TORALANE_VERSION=$TAG|" .env
           else
-            printf 'LANES_VERSION=%s\n' "$TAG" >> .env
+            printf 'TORALANE_VERSION=%s\n' "$TAG" >> .env
           fi
           docker compose pull app
           docker compose up -d --wait --wait-timeout 180

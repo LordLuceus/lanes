@@ -106,7 +106,7 @@ Also:
 
 <!-- END solid-2.0-primer -->
 
-# Lanes project notes
+# Toralane project notes
 
 - Read `README.md` for the layout and the "Adding a feature" steps, and `SPEC.md` for behaviour.
 - All authorisation and validation live in `src/core`. Adapters (`src/server/http.ts`, `src/lib/api.ts`) only authenticate and delegate.
@@ -114,7 +114,7 @@ Also:
 - Formatting is oxfmt's job (`.oxfmtrc.json`): run `pnpm format` after editing, and don't hand-format or add other formatters. `pnpm check` (format check, lint, typecheck) runs in a pre-commit hook and in CI with the tests: fix what it reports, never bypass it with `--no-verify`.
 - Every commit message must contain its task key in square brackets, at the start of the subject: `[LNS-22] Add the formatter`. A `commit-msg` hook and CI enforce it (merge commits are exempt). Pull request titles carry the key too, since a squash merge uses the title.
 - Production is the Docker image (`Dockerfile`, `compose.yaml`), deployed by `.github/workflows/release.yml` when a release is published. Anything the server needs at runtime must be in `dependencies`, not `devDependencies`, and scripts that must run in production are bundled by `pnpm build:scripts` into `dist/scripts`. There is no Docker on the dev sprite: the `image` job in CI is what builds and starts the image.
-- Work test-first. `pnpm test` needs Postgres with a `lanes_test` database.
+- Work test-first. `pnpm test` needs Postgres with a `toralane_test` database.
 - UI writes must go through `src/lib/mutations.ts`: a server function only triggers the router's revalidation when it is called inside a Solid `action`.
 - Server function arguments are JSON: never pass `undefined` fields (the `attempt` helper strips them).
 - Lists over query results need a `keyed` function on `<For>`; queries return fresh objects on every revalidation.
@@ -127,5 +127,5 @@ Also:
 - Surface parity is a rule: if something can be done or seen through MCP or REST, it must also be possible in the web UI, and the reverse. A feature is not finished until it exists on all three. (Example of what not to do: labels that agents could create but nobody could edit in the UI.)
 - Settings rows that stay mounted across saves use `<For keyed={false}>` and set `value` on their `<select>`s, so they follow server data without losing focus. After deleting a row, move focus to the section heading.
 - Disclosure uses native `<details>`/`<summary>`, not a button with `aria-expanded`.
-- The development database holds real data: the team dogfoods Lanes on it (the `LNS` project tracks this project's own work). Never truncate, drop or recreate it, and never point tests at it. Run `pnpm db:backup` before anything risky; `pnpm db:migrate` does so automatically. Migrations must preserve existing rows. For manual testing that creates or deletes things, use a separate scratch instance, not the dev instance. Vite refuses a second dev server in the same project, so build and run the production server: `pnpm build`, then `DATABASE_URL=postgres://lanes@127.0.0.1:5432/lanes_scratch APP_URL=http://localhost:3100 TRUSTED_ORIGINS= PORT=3100 node --env-file-if-exists=.env dist/server/node.js` (run `scripts/migrate.mts` with the same `DATABASE_URL` first; rebuild after each code change).
+- The development database holds real data: the team dogfoods Toralane on it (the `LNS` project tracks this project's own work). Never truncate, drop or recreate it, and never point tests at it. Run `pnpm db:backup` before anything risky; `pnpm db:migrate` does so automatically. Migrations must preserve existing rows. For manual testing that creates or deletes things, use a separate scratch instance, not the dev instance. Vite refuses a second dev server in the same project, so build and run the production server: `pnpm build`, then `DATABASE_URL=postgres://toralane@127.0.0.1:5432/toralane_scratch APP_URL=http://localhost:3100 TRUSTED_ORIGINS= PORT=3100 node --env-file-if-exists=.env dist/server/node.js` (run `scripts/migrate.mts` with the same `DATABASE_URL` first; rebuild after each code change).
 - When testing UI changes, also take screenshots (1920x1080, plus a phone width and dark mode when layout or colour changes) and look at them: the owner can't check the visual result. Describe what you saw in words.

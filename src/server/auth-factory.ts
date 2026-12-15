@@ -1,5 +1,5 @@
 // Better Auth: browser sessions (email and password) for the web UI. Its
-// tables live in their own `auth` schema and share Lanes's connection pool
+// tables live in their own `auth` schema and share Toralane's connection pool
 // (SPEC §14.1). OAuth for MCP clients arrives in P3.
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';

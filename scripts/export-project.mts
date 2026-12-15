@@ -1,6 +1,6 @@
-// Exports one project as JSON, for moving it to another Lanes instance.
+// Exports one project as JSON, for moving it to another Toralane instance.
 //
-//   pnpm project:export LNS                 # writes ~/lanes-backups/LNS-<time>.json
+//   pnpm project:export LNS                 # writes ~/toralane-backups/LNS-<time>.json
 //   pnpm project:export LNS ./lns.json      # writes the given file ("-" for stdout)
 //
 // The file holds the project, its columns, labels, tasks, comments and grants.
@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import { createDb } from '../src/core/db/client';
-import { LanesError } from '../src/core/errors';
+import { ToralaneError } from '../src/core/errors';
 import { exportProject } from '../src/core/transfer';
 
 const [key, target] = process.argv.slice(2);
@@ -28,7 +28,9 @@ try {
     process.stdout.write(json);
   } else {
     const stamp = data.exported_at.replace(/[:.]/g, '-');
-    const file = resolve(target ?? join(process.env.BACKUP_DIR ?? join(homedir(), 'lanes-backups'), `${data.project.key}-${stamp}.json`));
+    const file = resolve(
+      target ?? join(process.env.BACKUP_DIR ?? join(homedir(), 'toralane-backups'), `${data.project.key}-${stamp}.json`),
+    );
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, json, { mode: 0o600 });
     console.error(
@@ -37,7 +39,7 @@ try {
     );
   }
 } catch (e) {
-  console.error(e instanceof LanesError ? e.message : e);
+  console.error(e instanceof ToralaneError ? e.message : e);
   process.exitCode = 1;
 } finally {
   await db.destroy();

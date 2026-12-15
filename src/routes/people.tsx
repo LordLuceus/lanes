@@ -266,7 +266,7 @@ export default function People() {
   };
   return (
     <main id="main" class="mx-auto w-full max-w-3xl p-6">
-      <Title>People - Lanes</Title>
+      <Title>People - Toralane</Title>
       <h1 class="text-2xl font-semibold">People</h1>
       <Show
         when={session().me?.can.manage_access}

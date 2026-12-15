@@ -15,7 +15,7 @@ function Header() {
   return (
     <header class="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-surface px-4 py-1.5">
       <a href="/" class="text-lg font-bold tracking-tight">
-        Lanes
+        Toralane
       </a>
       <Show when={session().me}>
         {(me) => (

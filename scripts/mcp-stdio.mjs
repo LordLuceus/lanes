@@ -3,13 +3,13 @@
 // access token from the environment and proxies each JSON-RPC message to
 // the HTTP endpoint. It holds no state: the server is stateless.
 //
-//   LANES_TOKEN=lanes_pat_... LANES_URL=https://lanes.example.com node scripts/mcp-stdio.mjs
+//   TORALANE_TOKEN=toralane_pat_... TORALANE_URL=https://toralane.example.com node scripts/mcp-stdio.mjs
 import { createInterface } from 'node:readline';
 
-const token = process.env.LANES_TOKEN;
-const endpoint = new URL('/mcp', process.env.LANES_URL ?? 'http://localhost:3000').href;
+const token = process.env.TORALANE_TOKEN;
+const endpoint = new URL('/mcp', process.env.TORALANE_URL ?? 'http://localhost:3000').href;
 if (!token) {
-  console.error('LANES_TOKEN is not set. Create a token on the Account page.');
+  console.error('TORALANE_TOKEN is not set. Create a token on the Account page.');
   process.exit(1);
 }
 

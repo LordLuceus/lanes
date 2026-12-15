@@ -39,7 +39,7 @@ const snapshotOf = async () => ({
 /** A fresh instance that has the same people but no projects. */
 async function freshInstance(usernames: string[]) {
   await resetDb(w.db);
-  w.admin = await w.lanes.bootstrapAdmin({ username: 'ada', name: 'Ada', email: 'ada@example.com' });
+  w.admin = await w.toralane.bootstrapAdmin({ username: 'ada', name: 'Ada', email: 'ada@example.com' });
   for (const username of usernames) {
     await w.run(w.admin, 'manage_access', {
       action: 'create_account',
@@ -62,7 +62,7 @@ describe('project export and import', () => {
 
     expect(await snapshotOf()).toEqual(before);
     // Numbering carries on where the source left off.
-    const wes = await w.lanes.callerFor('wes', { kind: 'system', name: 'test' });
+    const wes = await w.toralane.callerFor('wes', { kind: 'system', name: 'test' });
     expect((await w.run(wes, 'create_task', { project: 'WEB', title: 'Fourth' })).task.id).toBe('WEB-4');
   });
 
@@ -100,7 +100,16 @@ describe('project export and import', () => {
     await expectError(exportProject(w.db, 'NOPE'), 'not_found');
   });
 
-  it('rejects a file that is not a Lanes project export', async () => {
-    await expectError(importProject(w.db, { hello: 'world' } as never), 'validation_failed', /not a Lanes project export/);
+  it('imports a file exported before the rename (format "lanes-project")', async () => {
+    await populate();
+    const data = JSON.parse(JSON.stringify(await exportProject(w.db, 'WEB')));
+    expect(data.format).toBe('toralane-project');
+    await freshInstance(['maya', 'wes', 'rita']);
+    const result = await importProject(w.db, { ...data, format: 'lanes-project' });
+    expect(result.project).toBe('WEB');
+  });
+
+  it('rejects a file that is not a Toralane project export', async () => {
+    await expectError(importProject(w.db, { hello: 'world' } as never), 'validation_failed', /not a Toralane project export/);
   });
 });

@@ -1,13 +1,13 @@
-// Shared test harness: a real Postgres database (lanes_test), truncated
+// Shared test harness: a real Postgres database (toralane_test), truncated
 // between tests, and a small "world" of accounts covering every role/grant.
 import { sql } from 'kysely';
 import { expect } from 'vitest';
 
-import { createLanes, type Caller, type Lanes } from '../src/core';
+import { createToralane, type Caller, type Toralane } from '../src/core';
 import { createDb, migrateToLatest, type Db } from '../src/core/db/client';
-import { LanesError, type ErrorCode } from '../src/core/errors';
+import { ToralaneError, type ErrorCode } from '../src/core/errors';
 
-export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://lanes@127.0.0.1:5432/lanes_test';
+export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://toralane@127.0.0.1:5432/toralane_test';
 
 /** Stands in for Better Auth: remembers passwords and who was signed out. */
 export const fakeCredentials = {
@@ -27,13 +27,13 @@ export const fakeCredentials = {
   },
 };
 
-let shared: { db: Db; lanes: Lanes } | undefined;
+let shared: { db: Db; toralane: Toralane } | undefined;
 
-export async function testLanes(): Promise<{ db: Db; lanes: Lanes }> {
+export async function testToralane(): Promise<{ db: Db; toralane: Toralane }> {
   if (!shared) {
     const { db } = createDb(TEST_DATABASE_URL);
     await migrateToLatest(db);
-    shared = { db, lanes: createLanes({ db, credentials: fakeCredentials }) };
+    shared = { db, toralane: createToralane({ db, credentials: fakeCredentials }) };
   }
   return shared;
 }
@@ -52,21 +52,21 @@ export async function resetDb(db: Db): Promise<void> {
   fakeCredentials.signOuts.length = 0;
 }
 
-export async function expectError(promise: Promise<unknown>, code: ErrorCode, message?: RegExp): Promise<LanesError> {
+export async function expectError(promise: Promise<unknown>, code: ErrorCode, message?: RegExp): Promise<ToralaneError> {
   const err = await promise.then(
     (v) => {
       throw new Error(`expected ${code}, got success: ${JSON.stringify(v)}`);
     },
     (e) => e,
   );
-  if (!(err instanceof LanesError)) throw err;
+  if (!(err instanceof ToralaneError)) throw err;
   expect(err.code).toBe(code);
   if (message) expect(err.message).toMatch(message);
   return err;
 }
 
 export interface World {
-  lanes: Lanes;
+  toralane: Toralane;
   db: Db;
   admin: Caller;
   manager: Caller;
@@ -79,14 +79,14 @@ export interface World {
 
 /** Fresh database with one project (WEB, default columns) and five accounts. */
 export async function makeWorld(): Promise<World> {
-  const { db, lanes } = await testLanes();
+  const { db, toralane } = await testToralane();
   await resetDb(db);
-  const run = <T = any>(caller: Caller, op: string, input: unknown = {}) => lanes.execute(caller, op, input) as Promise<T>;
+  const run = <T = any>(caller: Caller, op: string, input: unknown = {}) => toralane.execute(caller, op, input) as Promise<T>;
 
-  const admin = await lanes.bootstrapAdmin({ username: 'ada', name: 'Ada', email: 'ada@example.com' });
+  const admin = await toralane.bootstrapAdmin({ username: 'ada', name: 'Ada', email: 'ada@example.com' });
   const mk = async (username: string, role: string, is_agent = false) => {
     await run(admin, 'manage_access', { action: 'create_account', username, name: username, role, is_agent });
-    return lanes.callerFor(username, { kind: 'system', name: 'test' });
+    return toralane.callerFor(username, { kind: 'system', name: 'test' });
   };
   const manager = await mk('maya', 'manager');
   const writer = await mk('wes', 'member');
@@ -95,5 +95,5 @@ export async function makeWorld(): Promise<World> {
   await run(manager, 'manage_project', { action: 'create_project', key: 'WEB', name: 'Website' });
   await run(admin, 'manage_access', { action: 'set_grant', username: 'wes', project: 'WEB', level: 'write' });
   await run(admin, 'manage_access', { action: 'set_grant', username: 'rita', project: 'WEB', level: 'read' });
-  return { lanes, db, admin, manager, writer, reader, outsider, run };
+  return { toralane, db, admin, manager, writer, reader, outsider, run };
 }
