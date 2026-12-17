@@ -110,7 +110,7 @@ The server needs Docker with the compose plugin, and a reverse proxy that provid
 1. Make a folder for Toralane on the server (for example `/srv/toralane`) and copy `compose.yaml` and `.env.production.example` into it, the latter as `.env`.
 2. Fill in `.env`: `APP_URL` (the public address), `BETTER_AUTH_SECRET` and `POSTGRES_PASSWORD`.
 3. Run `docker compose up -d`. The app applies database migrations each time it starts, then serves.
-4. Open the site: the first visit shows the setup form that creates the first admin.
+4. Open the site: the first visit shows the setup form that creates the first admin. Whoever gets there first becomes the admin, so limit access in the reverse proxy until you have done this.
 
 Without a published image yet, `docker compose up -d --build` builds one from a checkout instead.
 
@@ -125,13 +125,14 @@ Publishing a GitHub release runs `.github/workflows/release.yml`, which:
 
 Pre-releases are built and pushed but not deployed. The deploy job needs these repository settings (Settings, Secrets and variables, Actions):
 
-| Name                 | Kind     | Value                                                                 |
-| -------------------- | -------- | --------------------------------------------------------------------- |
-| `DEPLOY_HOST`        | secret   | Server hostname or address                                            |
-| `DEPLOY_USER`        | secret   | SSH user that may run `docker compose` in the Toralane folder         |
-| `DEPLOY_SSH_KEY`     | secret   | Private key for that user (a key made only for deploys)               |
-| `DEPLOY_KNOWN_HOSTS` | secret   | The server's host key line: the output of `ssh-keyscan <DEPLOY_HOST>` |
-| `DEPLOY_PATH`        | variable | The Toralane folder on the server, e.g. `/srv/toralane`               |
+| Name                 | Kind     | Value                                                                           |
+| -------------------- | -------- | ------------------------------------------------------------------------------- |
+| `DEPLOY_HOST`        | secret   | Server hostname or address                                                      |
+| `DEPLOY_USER`        | secret   | SSH user that may run `docker compose` in the Toralane folder                   |
+| `DEPLOY_SSH_KEY`     | secret   | Private key for that user (a key made only for deploys)                         |
+| `DEPLOY_KNOWN_HOSTS` | secret   | The server's host key line: the output of `ssh-keyscan -p <port> <DEPLOY_HOST>` |
+| `DEPLOY_PATH`        | variable | The Toralane folder on the server, e.g. `/srv/toralane`                         |
+| `DEPLOY_PORT`        | variable | Optional: the server's SSH port, when it isn't 22                               |
 
 The job runs in a GitHub environment named `production`, so you can require a manual approval there. If the image is private, run `docker login ghcr.io` once on the server with a token that can read packages.
 
