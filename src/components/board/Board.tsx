@@ -76,12 +76,18 @@ function Column(props: {
           </span>
         </p>
       </header>
-      <ol ref={list} class="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-1 pb-2">
+      <ol ref={list} class="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-1 pb-6">
         {props.children as never}
         <Show when={props.dropAtEnd}>
           <li aria-hidden="true" class="h-1 rounded bg-accent" />
         </Show>
       </ol>
+      {/* Fades out a card cut off by the bottom edge, as a hint that the list scrolls. At the end
+          of the list it only covers the list's bottom padding, so nothing looks faded there. */}
+      <div
+        aria-hidden="true"
+        class="pointer-events-none relative -mt-6 h-6 shrink-0 rounded-b-lg bg-linear-to-t from-lane to-transparent"
+      />
       <Show when={props.canWrite && props.column.category !== 'blocked'}>
         <form class="px-2 pb-2" onSubmit={submit}>
           <label class="sr-only" for={`${headingId()}-add`}>
