@@ -19,27 +19,31 @@ function Header() {
       </a>
       <Show when={session().me}>
         {(me) => (
-          <nav class="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <a href="/" class="hover:underline">
-              Projects
-            </a>
-            <a href="/search" class="hover:underline">
-              Search
-            </a>
-            <Show when={me().can.manage_access}>
-              <a href="/people" class="hover:underline">
-                People
+          <>
+            <nav class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <a href="/" class="hover:underline">
+                Projects
               </a>
-            </Show>
-            <span class="flex-1" />
-            <a href="/account" class="hover:underline">
-              {`${me().name} `}
-              <span class="text-muted">({me().role})</span>
-            </a>
-            <button type="button" class="btn" onClick={signOut}>
-              Sign out
-            </button>
-          </nav>
+              <a href="/search" class="hover:underline">
+                Search
+              </a>
+              <Show when={me().can.manage_access}>
+                <a href="/people" class="hover:underline">
+                  People
+                </a>
+              </Show>
+            </nav>
+            {/* At the end of the header's one row; on phones, a full-width second row. */}
+            <div class="flex min-w-0 items-center justify-between gap-x-4 text-sm max-sm:w-full sm:ml-auto">
+              <a href="/account" class="min-w-0 break-words hover:underline">
+                {`${me().name} `}
+                <span class="text-muted">({me().role})</span>
+              </a>
+              <button type="button" class="btn shrink-0" onClick={signOut}>
+                Sign out
+              </button>
+            </div>
+          </>
         )}
       </Show>
     </header>
