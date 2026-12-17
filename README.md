@@ -97,7 +97,7 @@ TORALANE_URL=https://your-host TORALANE_TOKEN=toralane_pat_... node scripts/mcp-
 | `POST /account/password`                                              | Change your own password (`current_password`, `new_password`)                  |
 | `GET /tokens`, `POST /tokens`, `DELETE /tokens/:id`                   | Personal access tokens                                                         |
 
-Errors use the fixed codes in SPEC §6.4 with the body `{ "error", "message", "current"? }`. `POST` accepts an `Idempotency-Key` header.
+Errors use the fixed codes in SPEC §6.4 with the body `{ "error", "message", "current"? }`. Creating a task or adding a comment accepts an `Idempotency-Key` header, so a retry doesn't repeat it; other routes ignore the header.
 
 ## Deploying
 

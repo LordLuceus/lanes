@@ -244,6 +244,11 @@ export function createHttp(options: HttpOptions) {
     return mcp.fetch(request, { authInfo });
   }
 
+  // Clients often send Idempotency-Key on every POST; operations without the input would reject it.
+  const takesKey = new Set(
+    toralane.operations.filter((op) => op.input instanceof z.ZodObject && 'idempotency_key' in op.input.shape).map((op) => op.name),
+  );
+
   async function handleRest(request: Request, path: string, url: URL): Promise<Response> {
     const caller = await authenticate(request);
     if (!caller) return unauthenticated();
@@ -265,7 +270,7 @@ export function createHttp(options: HttpOptions) {
           }
         }
         const key = request.headers.get('idempotency-key');
-        if (key && request.method === 'POST' && parsedBody.idempotency_key === undefined) parsedBody.idempotency_key = key;
+        if (key && request.method === 'POST' && takesKey.has(route.op)) parsedBody.idempotency_key ??= key;
       }
       try {
         const input = route.input?.({ params, query: readQuery(url), body: parsedBody }) ?? {};

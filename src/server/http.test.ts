@@ -127,6 +127,18 @@ describe('REST API', () => {
     expect((await api('reader', 'GET', '/tasks?project=WEB')).body.tasks).toHaveLength(1);
   });
 
+  it('ignores an Idempotency-Key header on POST routes that do not use one', async () => {
+    const key = { 'idempotency-key': 'abc' };
+    await api('writer', 'POST', '/tasks', { project: 'WEB', title: 'One' });
+    const moved = await api('writer', 'POST', '/tasks/WEB-1/move', { column: 'review' }, key);
+    expect(moved).toMatchObject({ status: 200, body: { task: { category: 'review' } } });
+    expect((await api('manager', 'POST', '/projects/WEB/labels', { name: 'Docs', colour: 'blue' }, key)).status).toBe(201);
+    expect((await api('writer', 'POST', '/tokens', { name: 'ci' }, key)).status).toBe(201);
+    // Only the header is dropped: an unknown field in the body is still an error.
+    const bad = await api('writer', 'POST', '/tasks/WEB-1/move', { column: 'done', idempotency_key: 'abc' });
+    expect(bad.body.error).toBe('validation_failed');
+  });
+
   it('GET /tasks takes filters and paging from the query string', async () => {
     for (const t of ['a', 'b', 'c'])
       await api('writer', 'POST', '/tasks', { project: 'WEB', title: t, priority: t === 'c' ? 'high' : 'low' });
