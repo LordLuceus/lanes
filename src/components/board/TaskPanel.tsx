@@ -1,5 +1,6 @@
 import { Dialog } from '@kobalte/core/dialog';
-import { For, Loading, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { useBeforeLeave } from '@solidjs/router';
+import { For, Loading, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 
 import { getTask } from '../../lib/api';
 import { addComment, archiveTask, moveTask, restoreTask, updateTask } from '../../lib/mutations';
@@ -10,7 +11,20 @@ import { PRIORITY_LABEL } from './TaskCard';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => void }) {
+/** What would be lost by leaving the task now. */
+interface Unsaved {
+  description: boolean;
+  comment: boolean;
+}
+
+function TaskForm(props: {
+  task: TaskDetail;
+  board: BoardData;
+  onArchived: () => void;
+  onUnsaved: (unsaved: Unsaved) => void;
+  /** Says what would be lost, or is empty. */
+  unsavedText: string;
+}) {
   const announce = useAnnounce();
   const canWrite = () => props.board.project.access !== 'read' && !props.task.archived;
   const assignable = () => props.board.project.members.filter((m) => m.access !== 'read');
@@ -27,6 +41,14 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
   };
   const [blockedColumn, setBlockedColumn] = createSignal<string | null>(null);
   const [confirming, setConfirming] = createSignal(false);
+  const [commentDraft, setCommentDraft] = createSignal('');
+  createEffect(
+    () => ({ description: editing() && description() !== props.task.description, comment: commentDraft().trim() !== '' }),
+    (unsaved) => {
+      props.onUnsaved(unsaved);
+      return () => props.onUnsaved({ description: false, comment: false });
+    },
+  );
 
   const save = async (patch: Omit<Parameters<typeof updateTask>[0], 'task'>, what: string) => {
     const res = await updateTask({ task: props.task.id, ...patch });
@@ -55,6 +77,7 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
     const res = await addComment({ task: props.task.id, body });
     if (res.ok) {
       formEl.reset();
+      setCommentDraft('');
       announce(`Comment added to ${props.task.id}.`);
     } else announce(res.error.message, 'error');
   };
@@ -72,7 +95,7 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
     const res = await archiveTask(props.task.id);
     if (res.ok) {
       announce(`${props.task.id} archived. A manager or admin can restore it.`);
-      props.onClose();
+      props.onArchived();
     } else announce(res.error.message, 'error');
   };
 
@@ -301,7 +324,15 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
             <label class="sr-only" for="tp-comment">
               Add a comment
             </label>
-            <textarea class="field" id="tp-comment" name="body" rows="3" required placeholder="Add a comment (Markdown)" />
+            <textarea
+              class="field"
+              id="tp-comment"
+              name="body"
+              rows="3"
+              required
+              placeholder="Add a comment (Markdown)"
+              onInput={(e) => setCommentDraft(e.currentTarget.value)}
+            />
             <button class="btn self-end" type="submit">
               Comment
             </button>
@@ -322,7 +353,7 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
               <Dialog.Content class="dialog">
                 <Dialog.Title class="text-lg font-semibold">Archive {props.task.id}?</Dialog.Title>
                 <Dialog.Description class="mt-1 text-sm text-muted">
-                  It leaves the board. Nothing is deleted: a manager or admin can restore it.
+                  {`It leaves the board. Nothing is deleted: a manager or admin can restore it. ${props.unsavedText}`}
                 </Dialog.Description>
                 <div class="mt-4 flex justify-end gap-2">
                   <button type="button" class="btn" onClick={() => setConfirming(false)}>
@@ -344,25 +375,71 @@ function TaskForm(props: { task: TaskDetail; board: BoardData; onClose: () => vo
 export function TaskPanel(props: { id: string; board: BoardData; onClose: () => void }) {
   let heading!: HTMLHeadingElement;
   const result = createMemo(() => getTask(props.id));
+  const [unsaved, setUnsaved] = createSignal<Unsaved>({ description: false, comment: false });
+  const unsavedText = () => {
+    const { description, comment } = unsaved();
+    if (description && comment) return 'Your changes to the description and your unsent comment will be lost.';
+    if (description) return 'Your changes to the description will be lost.';
+    return comment ? 'Your unsent comment will be lost.' : '';
+  };
+  // The way out that is waiting for an answer in the "without saving?" dialog.
+  const [leaving, setLeaving] = createSignal<{ go: () => void } | null>(null);
+  let confirmed = false;
+  const leave = (go: () => void) => {
+    confirmed = true;
+    go();
+    confirmed = false;
+  };
+  const requestClose = () => {
+    if (unsavedText()) setLeaving({ go: () => props.onClose() });
+    else props.onClose();
+  };
+  // Links, other tasks and the Back button. (A link to the task already open leads nowhere.)
+  useBeforeLeave((e) => {
+    if (confirmed || !unsavedText() || e.to === e.from.pathname + e.from.search) return;
+    e.preventDefault();
+    setLeaving({ go: () => e.retry(true) });
+  });
+  const discard = () => {
+    const pending = leaving();
+    setLeaving(null);
+    if (!pending) return;
+    leave(pending.go);
+    // When another task opens in this panel, start at its heading instead of the top of the page.
+    setTimeout(() => document.activeElement === document.body && heading.isConnected && heading.focus(), 100);
+  };
+  const onEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    e.preventDefault();
+    requestClose();
+  };
   onSettled(() => {
     heading.focus();
     // If focus is ever lost to the page body while the panel is open, Escape still closes it.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && document.activeElement === document.body) props.onClose();
+      if (document.activeElement === document.body) onEscape(e);
     };
+    // Reloading, closing the tab and signing out leave the app: only the browser can ask then.
+    const onUnload = (e: BeforeUnloadEvent) => unsavedText() && e.preventDefault();
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('beforeunload', onUnload);
+    };
   });
   return (
     <aside
       class="flex w-full shrink-0 flex-col overflow-y-auto border-l border-line bg-surface p-4 max-md:fixed max-md:inset-0 max-md:z-30 md:w-[26rem]"
-      onKeyDown={(e) => e.key === 'Escape' && !e.defaultPrevented && props.onClose()}
+      // Solid passes on key presses from dialogs opened by the panel, though they are elsewhere in
+      // the page: those belong to the dialog.
+      onKeyDown={(e) => e.currentTarget.contains(e.target as Node) && onEscape(e)}
     >
       <div class="mb-4 flex items-center justify-between">
         <h2 ref={heading} id="tp-heading" tabindex="-1" class="text-sm font-semibold text-muted">
           Task {props.id}
         </h2>
-        <button type="button" class="btn min-h-7 px-2" onClick={() => props.onClose()}>
+        <button type="button" class="btn min-h-7 px-2" onClick={requestClose}>
           Close
         </button>
       </div>
@@ -381,9 +458,48 @@ export function TaskPanel(props: { id: string; board: BoardData; onClose: () => 
             </p>
           }
         >
-          {(task) => <TaskForm task={task()} board={props.board} onClose={props.onClose} />}
+          {(task) => (
+            // A fresh form for each task, so a draft never carries over to the next one.
+            <Show when={task().id} keyed>
+              {(_id) => (
+                <TaskForm
+                  task={task()}
+                  board={props.board}
+                  onArchived={() => leave(props.onClose)}
+                  onUnsaved={setUnsaved}
+                  unsavedText={unsavedText()}
+                />
+              )}
+            </Show>
+          )}
         </Show>
       </Loading>
+      <Dialog open={leaving() !== null} onOpenChange={(open) => !open && setLeaving(null)}>
+        <Dialog.Portal>
+          <Dialog.Overlay class="dialog-overlay" />
+          <Dialog.Content
+            class="dialog"
+            onCloseAutoFocus={(e: Event) => {
+              // Back to the draft, wherever focus was; to the heading if another task has opened.
+              e.preventDefault();
+              const { description, comment } = unsaved();
+              const draft = description ? 'tp-desc' : comment ? 'tp-comment' : 'tp-heading';
+              document.getElementById(draft)?.focus();
+            }}
+          >
+            <Dialog.Title class="text-lg font-semibold">Leave {props.id} without saving?</Dialog.Title>
+            <Dialog.Description class="mt-1 text-sm text-muted">{unsavedText()}</Dialog.Description>
+            <div class="mt-4 flex justify-end gap-2">
+              <button type="button" class="btn" onClick={() => setLeaving(null)}>
+                Keep editing
+              </button>
+              <button type="button" class="btn btn-danger" onClick={discard}>
+                Discard
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog>
     </aside>
   );
 }
