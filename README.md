@@ -43,7 +43,7 @@ The first visit shows a setup form that creates the first admin. After that, adm
 
 Checks run in two places:
 
-- **Before each commit:** a git hook (`.githooks/pre-commit`) runs `pnpm check` and stops the commit if it fails. A second hook (`.githooks/commit-msg`) requires the message to name its task in square brackets, for example `[LNS-22] Add the formatter`. A fresh `pnpm install` switches the hook on; in an existing checkout run `pnpm prepare` once.
+- **Before each commit:** a git hook (`.githooks/pre-commit`) runs `pnpm check` and stops the commit if it fails. A second hook (`.githooks/commit-msg`) requires the message to name its task in square brackets, for example `[TL-22] Add the formatter`. A fresh `pnpm install` switches the hook on; in an existing checkout run `pnpm prepare` once.
 - **On GitHub:** `.github/workflows/ci.yml` checks that every new commit message has a task key, then runs the format check, lint, typecheck, tests (against a Postgres service) and a production build on every push to `master` and every pull request.
 
 The package manager is [pnpm](https://pnpm.io), pinned by the `packageManager` field (run `corepack enable pnpm` once to get it). Its settings are in `pnpm-workspace.yaml`:
@@ -145,7 +145,7 @@ To restore a backup: `docker compose exec -T db pg_restore -U toralane --clean -
 To import it into a production instance, first create accounts there with the same usernames, then:
 
 ```bash
-docker compose exec -T app node dist/scripts/import-project.mjs - < LNS-export.json
+docker compose exec -T app node dist/scripts/import-project.mjs - < TL-export.json
 ```
 
 The import is all or nothing and never overwrites: the project key must be free. Add `--create-accounts` to create missing people as deactivated placeholders instead of stopping. Outside Docker the same thing is `pnpm project:import <file>`.

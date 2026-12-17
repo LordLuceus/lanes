@@ -1,7 +1,7 @@
 // Exports one project as JSON, for moving it to another Toralane instance.
 //
-//   pnpm project:export LNS                 # writes ~/toralane-backups/LNS-<time>.json
-//   pnpm project:export LNS ./lns.json      # writes the given file ("-" for stdout)
+//   pnpm project:export TL                  # writes ~/toralane-backups/TL-<time>.json
+//   pnpm project:export TL ./tl.json        # writes the given file ("-" for stdout)
 //
 // The file holds the project, its columns, labels, tasks, comments and grants.
 // People appear as usernames only: no passwords, tokens or email addresses.

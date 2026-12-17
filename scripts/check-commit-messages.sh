@@ -1,6 +1,6 @@
 #!/bin/sh
 # Every commit message must name the task it belongs to, in square brackets:
-# "[LNS-22] Add the formatter". Used by the commit-msg hook and by CI.
+# "[TL-22] Add the formatter". Used by the commit-msg hook and by CI.
 #
 #   scripts/check-commit-messages.sh --file <message-file>   one message (the hook)
 #   scripts/check-commit-messages.sh <git-range>             every commit in a range (CI)
@@ -18,7 +18,7 @@ has_key() {
 }
 
 explain() {
-  echo "Add the task key in square brackets, for example: [LNS-22] Add the formatter" >&2
+  echo "Add the task key in square brackets, for example: [TL-22] Add the formatter" >&2
 }
 
 if [ "${1:-}" = "--file" ]; then
