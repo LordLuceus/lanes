@@ -24,6 +24,15 @@ interface PendingMove {
   place: Placement;
 }
 
+/** A new task waiting for its blocked reason; `done` tells the column's form whether it was created. */
+interface PendingAdd {
+  title: string;
+  column: string;
+  done: (created: boolean) => void;
+}
+
+const addBoxId = (column: string) => `col-${column.replace(/\W+/g, '-')}-add`;
+
 function Column(props: {
   column: BoardColumn;
   manager: DragDropManager | undefined;
@@ -42,7 +51,6 @@ function Column(props: {
     },
   );
   const over = () => props.column.wip_limit !== null && props.column.tasks.length > props.column.wip_limit;
-  const headingId = () => `col-${props.column.name.replace(/\W+/g, '-')}`;
   const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     const input = (e.currentTarget as HTMLFormElement).elements.namedItem('title') as HTMLInputElement;
@@ -88,12 +96,19 @@ function Column(props: {
         aria-hidden="true"
         class="pointer-events-none relative -mt-6 h-6 shrink-0 rounded-b-lg bg-linear-to-t from-lane to-transparent"
       />
-      <Show when={props.canWrite && props.column.category !== 'blocked'}>
+      <Show when={props.canWrite}>
         <form class="px-2 pb-2" onSubmit={submit}>
-          <label class="sr-only" for={`${headingId()}-add`}>
+          <label class="sr-only" for={addBoxId(props.column.name)}>
             Add a task to {props.column.name}
           </label>
-          <input class="field" id={`${headingId()}-add`} name="title" maxlength="200" placeholder="+ Add a task" autocomplete="off" />
+          <input
+            class="field"
+            id={addBoxId(props.column.name)}
+            name="title"
+            maxlength="200"
+            placeholder="+ Add a task"
+            autocomplete="off"
+          />
         </form>
       </Show>
     </section>
@@ -108,13 +123,19 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
   // their own if the write fails (SPEC §10, §14.1).
   const [columns, setColumns] = createOptimisticStore<BoardColumn[]>(() => props.data.columns, []);
 
-  const [reasonFor, setReasonFor] = createSignal<PendingMove | null>(null);
+  const [reasonFor, setReasonFor] = createSignal<PendingMove | PendingAdd | null>(null);
   const [drop, setDrop] = createSignal<{ column: string; before: string | null } | null>(null);
   const [manager, setManager] = createSignal<DragDropManager>();
 
   // Moving a card re-creates its element, so focus is put back on it once the
   // new one exists (and after any menu has finished restoring focus).
-  const focusCard = (id: string) => setTimeout(() => document.querySelector<HTMLElement>(`[data-card-link="${id}"]`)?.focus(), 60);
+  const focusCard = (id: string) =>
+    setTimeout(() => {
+      // A move into a blocked column asks for a reason first: leave focus in that dialog.
+      if (!reasonFor()) document.querySelector<HTMLElement>(`[data-card-link="${id}"]`)?.focus();
+    }, 60);
+  // Where focus goes when the reason dialog closes: the card being moved, or the box a new title was typed in.
+  let afterReason = () => {};
 
   const runMove = action(function* (task: TaskSummary, column: string, place: Placement, blocked_reason?: string) {
     setColumns((cols) => {
@@ -153,14 +174,19 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
     const target = columns.find((c) => c.name === column);
     if (!target) return;
     if (target.category === 'blocked' && plain.column !== column) {
+      afterReason = () => focusCard(plain.id);
       setReasonFor({ task: plain, column, place });
       return;
     }
     void runMove(plain, column, place);
   };
 
-  const addTask = async (column: string, title: string) => {
-    const res = await createTask({ project: props.data.project.key, title, column });
+  const addTask = async (column: string, title: string, blocked_reason?: string): Promise<boolean> => {
+    if (!blocked_reason && columns.find((c) => c.name === column)?.category === 'blocked') {
+      afterReason = () => document.getElementById(addBoxId(column))?.focus();
+      return new Promise((done) => setReasonFor({ title, column, done }));
+    }
+    const res = await createTask({ project: props.data.project.key, title, column, blocked_reason });
     if (res.ok) announce([`Created ${res.data.task.id} in ${column}.`, ...res.data.warnings].join(' '));
     else announce(res.error.message, 'error');
     return res.ok;
@@ -258,7 +284,22 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
     const reason = String(new FormData(e.currentTarget as HTMLFormElement).get('reason') ?? '').trim();
     if (!pending || !reason) return;
     setReasonFor(null);
-    void runMove(pending.task, pending.column, pending.place, reason);
+    if ('task' in pending) void runMove(pending.task, pending.column, pending.place, reason);
+    else void addTask(pending.column, pending.title, reason).then(pending.done);
+  };
+  const cancelReason = () => {
+    const pending = reasonFor();
+    setReasonFor(null);
+    // The column's form keeps the title that was typed.
+    if (pending && 'done' in pending) pending.done(false);
+  };
+  const reasonSubject = () => {
+    const pending = reasonFor();
+    return pending && ('task' in pending ? pending.task.id : `"${pending.title}"`);
+  };
+  const addingBlocked = () => {
+    const pending = reasonFor();
+    return pending !== null && 'title' in pending;
   };
 
   return (
@@ -287,6 +328,11 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
                     canWrite={canWrite()}
                     dropBefore={drop()?.before === task.id}
                     onMove={(col, place) => {
+                      // The reason dialog has to wait until the closing menu has put focus back on its button.
+                      if (col !== task.column && columns.find((c) => c.name === col)?.category === 'blocked') {
+                        setTimeout(() => move(task, col, place), 60);
+                        return;
+                      }
                       move(task, col, place);
                       focusCard(task.id);
                     }}
@@ -298,13 +344,19 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
         </For>
       </div>
 
-      <Dialog open={reasonFor() !== null} onOpenChange={(open) => !open && setReasonFor(null)}>
+      <Dialog open={reasonFor() !== null} onOpenChange={(open) => !open && cancelReason()}>
         <Dialog.Portal>
           <Dialog.Overlay class="dialog-overlay" />
-          <Dialog.Content class="dialog">
-            <Dialog.Title class="text-lg font-semibold">Why is {reasonFor()?.task.id} blocked?</Dialog.Title>
+          <Dialog.Content
+            class="dialog"
+            onCloseAutoFocus={(e: Event) => {
+              e.preventDefault();
+              afterReason();
+            }}
+          >
+            <Dialog.Title class="text-lg font-semibold break-words">Why is {reasonSubject()} blocked?</Dialog.Title>
             <Dialog.Description class="mt-1 text-sm text-muted">
-              Moving a task into {reasonFor()?.column} needs a reason, so others know what it is waiting for.
+              A task in {reasonFor()?.column} needs a reason, so others know what it is waiting for.
             </Dialog.Description>
             <form class="mt-4 flex flex-col gap-3" onSubmit={submitReason}>
               <label class="label" for="blocked-reason">
@@ -312,11 +364,11 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
               </label>
               <input class="field" id="blocked-reason" name="reason" required maxlength="500" autocomplete="off" />
               <div class="flex justify-end gap-2">
-                <button type="button" class="btn" onClick={() => setReasonFor(null)}>
+                <button type="button" class="btn" onClick={cancelReason}>
                   Cancel
                 </button>
                 <button class="btn btn-primary" type="submit">
-                  Move task
+                  {addingBlocked() ? 'Add task' : 'Move task'}
                 </button>
               </div>
             </form>
