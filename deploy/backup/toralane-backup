@@ -1,0 +1,35 @@
+#!/bin/bash
+# Nightly Toralane backup: dump the database, check the dump, upload it to R2,
+# keep the newest 30. Run by toralane-backup.timer; keys in /etc/toralane-backup.env.
+set -euo pipefail
+umask 077
+KEEP=30
+set -a; . /etc/toralane-backup.env; set +a
+export RCLONE_CONFIG=/dev/null
+export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare RCLONE_CONFIG_R2_REGION=auto
+export RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
+export RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+DEST="r2:$R2_BUCKET/nightly"
+
+case "${1:-backup}" in
+list) exec rclone lsl "$DEST" ;;
+get) exec rclone copyto "$DEST/${2:?file name}" "${3:?where to save it}" ;;
+backup) ;;
+*) echo "Usage: toralane-backup [list | get <name> <path>]"; exit 2 ;;
+esac
+
+cd /srv/toralane
+TMP=$(mktemp -d /var/tmp/toralane-backup.XXXXXX); trap 'rm -rf "$TMP"' EXIT
+NAME="toralane-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+docker compose exec -T db pg_dump -U toralane --format=custom toralane </dev/null > "$TMP/$NAME"
+# A readable dump lists its contents, including table data.
+docker compose exec -T db pg_restore --list < "$TMP/$NAME" > "$TMP/contents"
+grep -q 'TABLE DATA' "$TMP/contents" || { echo "The dump has no table data."; exit 1; }
+rclone copyto "$TMP/$NAME" "$DEST/$NAME"
+# Compare the uploaded copy with the local one, byte for byte.
+rclone cat "$DEST/$NAME" | cmp - "$TMP/$NAME"
+echo "Uploaded $NAME ($(stat -c %s "$TMP/$NAME") bytes)"
+# Names sort by date, so everything before the newest $KEEP is old.
+rclone lsf --files-only --include 'toralane-*.dump' "$DEST" | sort | head -n "-$KEEP" | while read -r old; do
+  rclone deletefile "$DEST/$old" </dev/null && echo "Deleted old backup $old"
+done

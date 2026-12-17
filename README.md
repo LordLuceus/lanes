@@ -138,6 +138,38 @@ The job runs in a GitHub environment named `production`, so you can require a ma
 
 To restore a backup: `docker compose exec -T db pg_restore -U toralane --clean --if-exists -d toralane < backups/<file>.dump`.
 
+### Nightly backups to R2
+
+The files in `deploy/backup` back the database up to a private Cloudflare R2 bucket every night at 02:30 UTC. Each run checks that the dump is readable, uploads it, compares the uploaded copy with the original, and then deletes all but the newest 30. Nothing sends an alert when a run fails: check with `systemctl status toralane-backup`.
+
+The scripts expect Toralane in `/srv/toralane`. To install them on a server, you need `rclone`, and an R2 API token with Object Read & Write permission for that one bucket. From a checkout on the server:
+
+```bash
+sudo install -m 755 deploy/backup/toralane-backup deploy/backup/toralane-backup-keys /usr/local/sbin/
+sudo install -m 644 deploy/backup/toralane-backup.service deploy/backup/toralane-backup.timer /etc/systemd/system/
+sudo /usr/local/sbin/toralane-backup-keys       # asks for the R2 details, saves them to /etc/toralane-backup.env
+sudo systemctl daemon-reload
+sudo systemctl enable --now toralane-backup.timer
+sudo systemctl start toralane-backup            # make the first backup now
+```
+
+To restore one, run this on the server. It replaces everything in the database with the backup's contents, or changes nothing if it fails:
+
+```bash
+sudo /usr/local/sbin/toralane-backup            # back up the current state first, if there is any
+sudo /usr/local/sbin/toralane-backup list
+sudo /usr/local/sbin/toralane-backup get <name>.dump /root/restore.dump
+sudo -s
+cd /srv/toralane
+docker compose stop app
+docker compose up -d --wait db
+docker compose exec -T db pg_restore -U toralane --clean --if-exists --single-transaction -d toralane < /root/restore.dump
+docker compose up -d --wait
+rm /root/restore.dump
+```
+
+The backups don't include the server's `.env`. With a new `BETTER_AUTH_SECRET`, everyone has to sign in again.
+
 ### Moving a project between instances
 
 `pnpm project:export <KEY>` writes one project (columns, labels, tasks, comments, grants) to a JSON file in `~/toralane-backups`. People are included as usernames only: no passwords, tokens or email addresses.

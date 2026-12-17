@@ -1,0 +1,24 @@
+#!/bin/bash
+# Asks for the R2 details and saves them to /etc/toralane-backup.env (root only).
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
+ask() { # variable, prompt, pattern, hint, [hidden]
+  local v
+  while :; do
+    if [ -n "${5:-}" ]; then read -rsp "$2: " v; echo; else read -rp "$2: " v; fi
+    v="${v//[[:space:]]/}"
+    [[ $v =~ $3 ]] && break
+    echo "That doesn't look right. $4"
+  done
+  printf -v "$1" %s "$v"
+}
+ask B "Bucket name" '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' "Use lowercase letters, digits and hyphens."
+ask E "Endpoint URL" '^https://[a-z0-9.-]+\.r2\.cloudflarestorage\.com(/.*)?$' "It starts with https:// and contains r2.cloudflarestorage.com."
+ask K "Access Key ID" '^[0-9a-f]{32}$' "It is 32 characters, digits and a to f."
+ask S "Secret Access Key (stays hidden)" '^[0-9a-f]{64}$' "It is 64 characters, digits and a to f." hidden
+E=$(printf %s "$E" | cut -d/ -f1-3)
+umask 077
+T=$(mktemp /etc/toralane-backup.XXXXXX)
+printf 'R2_BUCKET=%s\nR2_ENDPOINT=%s\nR2_ACCESS_KEY_ID=%s\nR2_SECRET_ACCESS_KEY=%s\n' "$B" "$E" "$K" "$S" > "$T"
+mv -f "$T" /etc/toralane-backup.env
+echo "Saved. All four values look right."
