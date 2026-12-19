@@ -216,7 +216,7 @@ test.describe('board', () => {
       await expect(page.getByLabel(/^Add a task to/)).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Project settings' })).toHaveCount(0);
       await cardLink(page, id).click();
-      await expect(page.getByLabel('Title')).toBeDisabled();
+      await expect(page.getByLabel('Title', { exact: true })).toBeDisabled();
       await expect(page.getByLabel('Column')).toBeDisabled();
       await expect(page.getByRole('button', { name: 'Edit description' })).toHaveCount(0);
       await expect(page.getByLabel('Add a comment')).toHaveCount(0);

@@ -3,6 +3,7 @@ import { useSearchParams, type RouteDefinition, type RouteProps } from '@solidjs
 import { Show, createMemo } from 'solid-js';
 
 import { Board } from '../../../components/board/Board';
+import { FILTERS_ID } from '../../../components/board/FilterBar';
 import { Markdown } from '../../../components/Markdown';
 import { TaskPanel } from '../../../components/board/TaskPanel';
 import { getBoard, getSession } from '../../../lib/api';
@@ -26,7 +27,10 @@ export default function ProjectBoard(props: RouteProps<'/p/:key'>) {
     const id = selected();
     setSearch({ task: undefined });
     // Return focus to the card the panel was opened from.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card-link="${id}"]`)?.focus());
+    // If a filter has hidden that card meanwhile, the filters take focus: they say why it is gone.
+    requestAnimationFrame(() =>
+      (document.querySelector<HTMLElement>(`[data-card-link="${id}"]`) ?? document.getElementById(FILTERS_ID))?.focus(),
+    );
   };
 
   return (

@@ -1,11 +1,14 @@
 import { Dialog } from '@kobalte/core/dialog';
 import { Accessibility, DragDropManager, Droppable, PointerSensor, defaultPreset } from '@dnd-kit/dom';
-import { For, Show, action, createEffect, createOptimisticStore, createSignal, flush, onSettled, snapshot } from 'solid-js';
+import { useSearchParams } from '@solidjs/router';
+import { For, Show, action, createEffect, createMemo, createOptimisticStore, createSignal, flush, onSettled, snapshot } from 'solid-js';
 
 import { moveTask, type Result } from '../../lib/api';
+import { activeFilters, matches, readFilters, type TaskFilters } from '../../lib/filters';
 import { attempt, createTask } from '../../lib/mutations';
 import type { BoardColumn, BoardData, TaskSummary, TaskWriteResult } from '../../lib/types';
 import { useAnnounce } from '../announcer';
+import { FILTERS_ID, FilterBar, showing } from './FilterBar';
 import { TaskCard, type Placement } from './TaskCard';
 
 export const CATEGORY_LABEL: Record<string, string> = {
@@ -34,7 +37,11 @@ interface PendingAdd {
 const addBoxId = (column: string) => `col-${column.replace(/\W+/g, '-')}-add`;
 
 function Column(props: {
+  /** The column with the tasks that show. */
   column: BoardColumn;
+  /** How many tasks the column holds, shown or not: the WIP limit counts them all. */
+  total: number;
+  filtering: boolean;
   manager: DragDropManager | undefined;
   canWrite: boolean;
   dropAtEnd: boolean;
@@ -50,7 +57,8 @@ function Column(props: {
       return () => droppable.destroy();
     },
   );
-  const over = () => props.column.wip_limit !== null && props.column.tasks.length > props.column.wip_limit;
+  const over = () => props.column.wip_limit !== null && props.total > props.column.wip_limit;
+  const shown = () => (props.filtering ? `${props.column.tasks.length} shown` : '');
   const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     const input = (e.currentTarget as HTMLFormElement).elements.namedItem('title') as HTMLInputElement;
@@ -58,9 +66,9 @@ function Column(props: {
     if (title && (await props.onAdd(title))) input.value = '';
   };
   const summary = () => {
-    const n = props.column.tasks.length;
+    const n = props.total;
     const count = props.column.wip_limit === null ? `${n} ${n === 1 ? 'task' : 'tasks'}` : `${n} of ${props.column.wip_limit} tasks`;
-    return `Category: ${CATEGORY_LABEL[props.column.category]}, ${count}${over() ? ', over WIP limit' : ''}`;
+    return `Category: ${CATEGORY_LABEL[props.column.category]}, ${count}${over() ? ', over WIP limit' : ''}${shown() && n ? `, ${shown()}` : ''}`;
   };
   return (
     // Columns share the board's width: they shrink to 13rem, so six fit a 1080p screen even with
@@ -77,10 +85,11 @@ function Column(props: {
           <span aria-hidden="true">
             {CATEGORY_LABEL[props.column.category]} ·{' '}
             <span class={{ 'font-semibold text-warn': over() }}>
-              {props.column.tasks.length}
+              {props.total}
               <Show when={props.column.wip_limit !== null}> of {props.column.wip_limit}</Show>
               <Show when={over()}> (over WIP limit)</Show>
             </span>
+            <Show when={shown() && props.total}>{` · ${shown()}`}</Show>
           </span>
         </p>
       </header>
@@ -123,6 +132,28 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
   // their own if the write fails (SPEC §10, §14.1).
   const [columns, setColumns] = createOptimisticStore<BoardColumn[]>(() => props.data.columns, []);
 
+  // The filters in the address decide which cards show. Everything the reader sees and steers by
+  // (the cards, the arrow keys, the Move menu's Up and Down) goes by `visible`; moves themselves
+  // are made in `columns`, which holds every task.
+  const [params] = useSearchParams();
+  const filters = createMemo(() => readFilters(params));
+  const filtering = () => activeFilters(filters()) > 0;
+  const visible = createMemo(() => columns.map((c) => (filtering() ? { ...c, tasks: c.tasks.filter((t) => matches(t, filters())) } : c)));
+  const count = (f: TaskFilters) => {
+    const all = columns.flatMap((c) => c.tasks);
+    return { shown: all.filter((t) => matches(t, f)).length, total: all.length };
+  };
+  const otherAssignees = () => {
+    const members = new Set(props.data.project.members.map((m) => m.username));
+    const on = columns.flatMap((c) => c.tasks.map((t) => t.assignee)).filter((a): a is string => a !== null && !members.has(a));
+    return [...new Set(on)].sort();
+  };
+  /** Said after a write when its task is not among the cards that show. */
+  const hiddenNote = (task: TaskSummary, was: 'new' | 'moved') =>
+    !filtering() || matches(task, filters())
+      ? []
+      : [was === 'new' ? "It doesn't match the filters, so it is hidden." : 'It no longer matches the filters, so it is hidden.'];
+
   const [reasonFor, setReasonFor] = createSignal<PendingMove | PendingAdd | null>(null);
   const [drop, setDrop] = createSignal<{ column: string; before: string | null } | null>(null);
   const [manager, setManager] = createSignal<DragDropManager>();
@@ -132,7 +163,9 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
   const focusCard = (id: string) =>
     setTimeout(() => {
       // A move into a blocked column asks for a reason first: leave focus in that dialog.
-      if (!reasonFor()) document.querySelector<HTMLElement>(`[data-card-link="${id}"]`)?.focus();
+      if (reasonFor()) return;
+      // A card the filters have just hidden can't take focus: the filters say why it went.
+      (document.querySelector<HTMLElement>(`[data-card-link="${id}"]`) ?? document.getElementById(FILTERS_ID))?.focus();
     }, 60);
   // Where focus goes when the reason dialog closes: the card being moved, or the box a new title was typed in.
   let afterReason = () => {};
@@ -161,7 +194,7 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
     const res: Result<TaskWriteResult> = yield attempt(moveTask, { task: task.id, column, ...place, blocked_reason });
     if (res.ok) {
       const what = task.column === column ? `Reordered ${task.id} in ${column}.` : `Moved ${task.id} to ${res.data.task.column}.`;
-      announce([what, ...res.data.warnings].join(' '));
+      announce([what, ...res.data.warnings, ...hiddenNote(res.data.task, 'moved')].join(' '));
     } else {
       // A refused move returns the card and announces the reason (SPEC §9).
       announce(`${task.id} was not moved. ${res.error.message}`, 'error');
@@ -187,7 +220,8 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
       return new Promise((done) => setReasonFor({ title, column, done }));
     }
     const res = await createTask({ project: props.data.project.key, title, column, blocked_reason });
-    if (res.ok) announce([`Created ${res.data.task.id} in ${column}.`, ...res.data.warnings].join(' '));
+    if (res.ok)
+      announce([`Created ${res.data.task.id} in ${column}.`, ...res.data.warnings, ...hiddenNote(res.data.task, 'new')].join(' '));
     else announce(res.error.message, 'error');
     return res.ok;
   };
@@ -213,7 +247,7 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
       if (!source || !target) return null;
       const data = target.data as { task?: string; column?: string };
       if (data.column) return { column: data.column, before: null };
-      const col = columns.find((c) => c.tasks.some((t) => t.id === data.task));
+      const col = visible().find((c) => c.tasks.some((t) => t.id === data.task));
       if (!col || !data.task) return null;
       const rect = (target as Droppable).element!.getBoundingClientRect();
       if (position.current.y < rect.top + rect.height / 2) return { column: col.name, before: data.task };
@@ -227,7 +261,7 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
       const where = hint();
       setDrop(null);
       const id = String(event.operation.source?.id ?? '');
-      const from = columns.find((c) => c.tasks.some((t) => t.id === id));
+      const from = visible().find((c) => c.tasks.some((t) => t.id === id));
       const task = from?.tasks.find((t) => t.id === id);
       if (event.canceled || !where || !task || !from) return;
       // Dropping a card where it already is changes nothing.
@@ -244,6 +278,7 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
     const link = (e.target as HTMLElement).closest<HTMLElement>('[data-card-link]');
     if (!link || !e.key.startsWith('Arrow') || e.altKey || e.ctrlKey || e.metaKey) return;
     const id = link.dataset.cardLink!;
+    const columns = visible();
     const ci = columns.findIndex((c) => c.tasks.some((t) => t.id === id));
     if (ci < 0) return;
     const col = columns[ci];
@@ -307,24 +342,31 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
       <p class="sr-only">
         Use the arrow keys to move between cards. Hold Shift with an arrow key to move the focused card, or use its Move menu.
       </p>
+      <FilterBar project={props.data.project} filters={filters()} otherAssignees={otherAssignees()} count={count} />
+      <Show when={filtering()}>
+        <p class="px-4 pt-2 text-sm text-muted">{showing(count(filters()).shown, count(filters()).total, true)}</p>
+      </Show>
       <div class="relative flex min-h-0 flex-1 items-start gap-3 overflow-auto p-4" onKeyDown={onKeyDown}>
-        <For each={columns}>
+        {/* Keyed by name: `visible` makes new column objects whenever the filters or the tasks change. */}
+        <For each={visible()} keyed={(c) => c.name}>
           {(column) => (
             <Column
-              column={column}
+              column={column()}
+              total={columns.find((c) => c.name === column().name)?.tasks.length ?? 0}
+              filtering={filtering()}
               manager={manager()}
               canWrite={canWrite()}
-              dropAtEnd={drop()?.column === column.name && drop()?.before === null}
-              onAdd={(title) => addTask(column.name, title)}
+              dropAtEnd={drop()?.column === column().name && drop()?.before === null}
+              onAdd={(title) => addTask(column().name, title)}
             >
               {/* Keyed by id: when the server's answer replaces the optimistic list, each card keeps
                   its element, and with it the keyboard focus. */}
-              <For each={column.tasks} keyed={(t) => t.id}>
+              <For each={column().tasks} keyed={(t) => t.id}>
                 {(task) => (
                   <TaskCard
                     task={task()}
                     project={props.data.project}
-                    columns={columns}
+                    columns={visible()}
                     manager={manager()}
                     selected={props.selected === task().id}
                     canWrite={canWrite()}

@@ -14,6 +14,10 @@ const pages: Record<string, (page: Page, project: Project, task: string) => Prom
     await expect(page.getByRole('complementary').getByLabel('Title')).toBeVisible();
     await page.getByRole('button', { name: 'Edit description' }).click();
   },
+  'board with filters': async (page, project) => {
+    await page.goto(`/p/${project.key}?priority=urgent`);
+    await expect(page.getByLabel('Words in the title')).toBeVisible();
+  },
   'project settings': (page, project) => page.goto(`/p/${project.key}/settings`),
   search: (page, project) => page.goto(`/search?project=${project.key}`),
   people: (page) => page.goto('/people'),

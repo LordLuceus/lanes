@@ -1,5 +1,6 @@
 import { DropdownMenu } from '@kobalte/core/dropdown-menu';
 import { Draggable, Droppable, type DragDropManager } from '@dnd-kit/dom';
+import { useLocation } from '@solidjs/router';
 import { For, Show, createEffect } from 'solid-js';
 
 import { longDate, shortDate } from '../../lib/dates';
@@ -56,6 +57,13 @@ export function TaskCard(props: {
   onMove: (column: string, place: Placement) => void;
 }) {
   let el!: HTMLLIElement;
+  // Opening a task keeps the rest of the address: the filters stay on.
+  const location = useLocation();
+  const taskHref = () => {
+    const query = new URLSearchParams(location.search);
+    query.set('task', props.task.id);
+    return `?${query}`;
+  };
   const colourOf = (name: string) => props.project.labels.find((l) => l.name === name)?.colour;
   // The cards directly above and below this one in its column, if any.
   const neighbour = (step: -1 | 1) => {
@@ -109,7 +117,7 @@ export function TaskCard(props: {
             reading order and is shown above it. */}
         <div class="flex min-w-0 flex-1 flex-col">
           <h3 class="font-medium break-words">
-            <a href={`?task=${props.task.id}`} noscroll draggable="false" data-card-link={props.task.id} class="hover:underline">
+            <a href={taskHref()} noscroll draggable="false" data-card-link={props.task.id} class="hover:underline">
               {props.task.title}
             </a>
           </h3>
@@ -128,12 +136,16 @@ export function TaskCard(props: {
               <DropdownMenu.Content class="menu" onCloseAutoFocus={() => queueMicrotask(moveNow)}>
                 <DropdownMenu.Group>
                   <DropdownMenu.GroupLabel class="px-2 py-1 text-xs font-semibold text-muted">Move to…</DropdownMenu.GroupLabel>
-                  <For each={props.columns}>
+                  <For each={props.columns} keyed={(c) => c.name}>
                     {(col) => (
-                      <DropdownMenu.Item class="menu-item" disabled={col.name === props.task.column} onSelect={() => choose(col.name, {})}>
+                      <DropdownMenu.Item
+                        class="menu-item"
+                        disabled={col().name === props.task.column}
+                        onSelect={() => choose(col().name, {})}
+                      >
                         {/* The space is inside the string so the name reads "Todo current", not "Todocurrent". */}
-                        {`${col.name} `}
-                        <Show when={col.name === props.task.column}>
+                        {`${col().name} `}
+                        <Show when={col().name === props.task.column}>
                           <span class="text-xs">current</span>
                         </Show>
                       </DropdownMenu.Item>
