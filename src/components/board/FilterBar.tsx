@@ -16,23 +16,39 @@ export function showing(shown: number, total: number, filtering: boolean) {
   return filtering ? `Showing ${shown} of ${total} tasks.` : `Showing all ${total} ${total === 1 ? 'task' : 'tasks'}.`;
 }
 
-export function FilterBar(props: {
+interface FilterProps {
   project: BoardData['project'];
   filters: TaskFilters;
   /** Usernames on tasks that are no longer members: they can still be filtered by. */
   otherAssignees: string[];
   /** How many tasks the given filters would show, and how many there are. */
   count: (filters: TaskFilters) => { shown: number; total: number };
-}) {
-  const announce = useAnnounce();
-  const [, setParams] = useSearchParams();
+}
+
+export function FilterBar(props: FilterProps) {
   // Open when the page arrives with filters; after that it is the reader's to open and close.
   const [toggled, setToggled] = createSignal<boolean>();
   const active = () => activeFilters(props.filters);
+  return (
+    <details class="px-4 pt-2 text-sm" open={toggled() ?? active() > 0} onToggle={(e) => setToggled(e.currentTarget.open)}>
+      <summary id={FILTERS_ID} class="w-fit cursor-pointer text-muted">
+        {active() ? `Filters: ${active()} active` : 'Filters'}
+      </summary>
+      {/* Applying and clearing happen inside the disclosure: it must not close under the button. */}
+      <FilterForm {...props} onChange={() => setToggled(true)} />
+    </details>
+  );
+}
+
+// A component of its own on purpose. Solid updates the changing parts of one component's markup
+// together, and that rewrites an input's `value`: in the same component as the disclosure, opening
+// or closing it wiped whatever had been typed and not yet applied.
+function FilterForm(props: FilterProps & { onChange: () => void }) {
+  const announce = useAnnounce();
+  const [, setParams] = useSearchParams();
 
   const set = (next: TaskFilters) => {
-    // Applying and clearing happen inside the disclosure: it must not close under the button.
-    setToggled(true);
+    props.onChange();
     setParams({
       text: next.text,
       assignee: next.assignee,
@@ -59,74 +75,69 @@ export function FilterBar(props: {
   const label = () => props.project.labels.find((l) => l.name.toLowerCase() === props.filters.label?.toLowerCase())?.name ?? '';
 
   return (
-    <details class="px-4 pt-2 text-sm" open={toggled() ?? active() > 0} onToggle={(e) => setToggled(e.currentTarget.open)}>
-      <summary id={FILTERS_ID} class="w-fit cursor-pointer text-muted">
-        {active() ? `Filters: ${active()} active` : 'Filters'}
-      </summary>
-      <form class="mt-2 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={submit}>
-        <div>
-          <label class="label" for="bf-text">
-            Words in the title
-          </label>
-          <input class="field" id="bf-text" name="text" type="search" maxlength="200" value={props.filters.text ?? ''} />
-        </div>
-        <div>
-          <label class="label" for="bf-assignee">
-            Assignee
-          </label>
-          <select class="field" id="bf-assignee" name="assignee" value={props.filters.assignee ?? ''}>
-            <option value="">Anyone</option>
-            <option value="none">Unassigned</option>
-            <For each={props.project.members} keyed={(m) => m.username}>
-              {(m) => <option value={m().username}>{m().name}</option>}
-            </For>
-            <For each={props.otherAssignees}>{(username) => <option value={username}>{username}</option>}</For>
-          </select>
-        </div>
-        <div>
-          <label class="label" for="bf-label">
-            Label
-          </label>
-          <select class="field" id="bf-label" name="label" value={label()}>
-            <option value="">Any label</option>
-            <For each={props.project.labels} keyed={(l) => l.name}>
-              {(l) => <option value={l().name}>{l().name}</option>}
-            </For>
-          </select>
-        </div>
-        <div>
-          <label class="label" for="bf-priority">
-            Priority
-          </label>
-          <select class="field" id="bf-priority" name="priority" value={props.filters.priority ?? ''}>
-            <option value="">Any priority</option>
-            <For each={PRIORITIES}>{(p) => <option value={p}>{PRIORITY_LABEL[p]}</option>}</For>
-          </select>
-        </div>
-        <div>
-          <label class="label" for="bf-blocked">
-            Blocked
-          </label>
-          <select
-            class="field"
-            id="bf-blocked"
-            name="blocked"
-            value={props.filters.blocked === undefined ? '' : props.filters.blocked ? 'yes' : 'no'}
-          >
-            <option value="">Blocked or not</option>
-            <option value="yes">Blocked</option>
-            <option value="no">Not blocked</option>
-          </select>
-        </div>
-        <div class="flex gap-2 sm:col-span-2 lg:col-span-5">
-          <button class="btn" type="submit">
-            Apply filters
-          </button>
-          <button class="btn" type="button" onClick={() => set({})}>
-            Clear filters
-          </button>
-        </div>
-      </form>
-    </details>
+    <form class="mt-2 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={submit}>
+      <div>
+        <label class="label" for="bf-text">
+          Words in the title
+        </label>
+        <input class="field" id="bf-text" name="text" type="search" maxlength="200" value={props.filters.text ?? ''} />
+      </div>
+      <div>
+        <label class="label" for="bf-assignee">
+          Assignee
+        </label>
+        <select class="field" id="bf-assignee" name="assignee" value={props.filters.assignee ?? ''}>
+          <option value="">Anyone</option>
+          <option value="none">Unassigned</option>
+          <For each={props.project.members} keyed={(m) => m.username}>
+            {(m) => <option value={m().username}>{m().name}</option>}
+          </For>
+          <For each={props.otherAssignees}>{(username) => <option value={username}>{username}</option>}</For>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="bf-label">
+          Label
+        </label>
+        <select class="field" id="bf-label" name="label" value={label()}>
+          <option value="">Any label</option>
+          <For each={props.project.labels} keyed={(l) => l.name}>
+            {(l) => <option value={l().name}>{l().name}</option>}
+          </For>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="bf-priority">
+          Priority
+        </label>
+        <select class="field" id="bf-priority" name="priority" value={props.filters.priority ?? ''}>
+          <option value="">Any priority</option>
+          <For each={PRIORITIES}>{(p) => <option value={p}>{PRIORITY_LABEL[p]}</option>}</For>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="bf-blocked">
+          Blocked
+        </label>
+        <select
+          class="field"
+          id="bf-blocked"
+          name="blocked"
+          value={props.filters.blocked === undefined ? '' : props.filters.blocked ? 'yes' : 'no'}
+        >
+          <option value="">Blocked or not</option>
+          <option value="yes">Blocked</option>
+          <option value="no">Not blocked</option>
+        </select>
+      </div>
+      <div class="flex gap-2 sm:col-span-2 lg:col-span-5">
+        <button class="btn" type="submit">
+          Apply filters
+        </button>
+        <button class="btn" type="button" onClick={() => set({})}>
+          Clear filters
+        </button>
+      </div>
+    </form>
   );
 }

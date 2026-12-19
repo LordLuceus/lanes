@@ -129,6 +129,19 @@ test.describe('board filters', () => {
     await expect(announcement(page)).toHaveText('Showing 1 of 4 tasks.');
   });
 
+  test('closing and reopening the filters keeps what was typed', async ({ page, project }) => {
+    await arrange(project);
+    await page.goto(`/p/${project.key}`);
+    await filters(page).click();
+    await page.getByLabel('Words in the title').fill('login');
+    await page.getByLabel('Priority').selectOption({ label: 'Urgent' });
+    await filters(page).click();
+    await expect(page.getByLabel('Words in the title')).toBeHidden();
+    await filters(page).click();
+    await expect(page.getByLabel('Words in the title')).toHaveValue('login');
+    await expect(page.getByLabel('Priority')).toHaveValue('urgent');
+  });
+
   test('moving a card among filtered cards goes by the cards that show', async ({ page, project }) => {
     const first = await project.task('Alpha one', { column: 'Todo' });
     const hidden = await project.task('Something else', { column: 'Todo' });
