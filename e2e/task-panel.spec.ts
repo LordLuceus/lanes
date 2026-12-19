@@ -245,6 +245,33 @@ test.describe('task panel', () => {
     });
   });
 
+  // Screen readers jump from region to region, so a long comment is one keypress to get past.
+  test('each comment is a region named by its number and author', async ({ page, project, browser }) => {
+    const id = await project.task('Discuss', { column: 'Todo' });
+    await rest('POST', `/tasks/${id}/comments`, { body: 'A long one:\n\n- first\n- second\n\nAnd more.' });
+    const their = await (await browser.newContext({ storageState: ACCOUNTS.writer.state })).newPage();
+    await open(their, project, id);
+    await their.getByLabel('Add a comment').fill('Short reply');
+    await their.getByRole('button', { name: 'Comment', exact: true }).click();
+    await expect(announcement(their)).toHaveText(`Comment added to ${id}.`);
+    await their.context().close();
+
+    await open(page, project, id);
+    const comments = panel(page).getByRole('region');
+    await expect(comments).toHaveCount(2);
+    await expect(comments.nth(0)).toHaveAccessibleName('Comment 1 by ada');
+    await expect(comments.nth(1)).toHaveAccessibleName('Comment 2 by wes');
+    await expect(comments.nth(0).getByRole('listitem')).toHaveText(['first', 'second']);
+    await expect(comments.nth(1)).toContainText('Short reply');
+    // The comments are not also a list: the heading already says how many there are.
+    await expect(panel(page).getByRole('heading', { name: 'Comments (2)' })).toBeVisible();
+    await expect(
+      panel(page)
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('region') }),
+    ).toHaveCount(0);
+  });
+
   test('comments are added in order and rendered as Markdown', async ({ page, project }) => {
     const id = await project.task('Discuss', { column: 'Todo' });
     await rest('POST', `/tasks/${id}/comments`, { body: 'From the API' });
@@ -253,7 +280,7 @@ test.describe('task panel', () => {
     await page.getByRole('button', { name: 'Comment', exact: true }).click();
     await expect(announcement(page)).toHaveText(`Comment added to ${id}.`);
     await expect(panel(page).getByRole('heading', { name: 'Comments (2)' })).toBeVisible();
-    const comments = panel(page).getByRole('list').last().getByRole('listitem');
+    const comments = panel(page).getByRole('region', { name: /^Comment \d/ });
     // Dates are written out: day, month in words, year, then a 24-hour time.
     await expect(comments.first().locator('time')).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4} at \d\d:\d\d$/);
     await expect(comments).toHaveText([/@ada.*From the API/s, /@ada.*A reply here/s]);
@@ -271,7 +298,7 @@ test.describe('task panel', () => {
         minute: '2-digit',
         hourCycle: 'h23',
       }).format(new Date(comment.created_at));
-      const time = panel(page).getByRole('list').last().locator('time');
+      const time = panel(page).getByRole('region', { name: 'Comment 1 by ada' }).locator('time');
       // The server doesn't know the reader's zone; the page corrects the time once it is running.
       await open(page, project, id);
       await expect(time).toHaveText(new RegExp(` at ${tokyo}$`));
@@ -338,7 +365,7 @@ test.describe('task panel', () => {
       await open(page, project, id);
       await page.getByLabel('Add a comment').fill('On it');
       await page.getByRole('button', { name: 'Comment', exact: true }).click();
-      await expect(panel(page).getByRole('list').last().getByRole('listitem')).toHaveText([/@wes.*On it/s]);
+      await expect(panel(page).getByRole('region', { name: 'Comment 1 by wes' })).toHaveText(/@wes.*On it/s);
     });
   });
 });

@@ -313,20 +313,22 @@ function TaskForm(props: {
 
       <section>
         <h3 class="label">Comments ({props.task.comments.length})</h3>
-        <ol class="flex flex-col gap-3">
+        {/* Each comment is a named region, so a screen reader can jump from one to the next instead
+            of reading through a long one. The number keeps the names apart. */}
+        <div class="flex flex-col gap-3">
           <For each={props.task.comments} keyed={(c) => c.id}>
-            {(c) => (
-              <li class="rounded border border-line p-2.5">
+            {(c, i) => (
+              <section aria-label={`Comment ${i() + 1} by ${c().author}`} class="rounded border border-line p-2.5">
                 <p class="mb-1 text-xs text-muted">
                   <strong class="text-ink">@{c().author}</strong>
                   {' · '}
                   <LocalTime iso={c().created_at} />
                 </p>
                 <Markdown text={c().body} />
-              </li>
+              </section>
             )}
           </For>
-        </ol>
+        </div>
         <Show when={canWrite()}>
           <form class="mt-3 flex flex-col gap-2" onSubmit={comment}>
             <label class="sr-only" for="tp-comment">
