@@ -191,7 +191,9 @@ export function Board(props: { data: BoardData; selected: string | undefined; vi
         if (i >= 0) c.tasks.splice(i, 1);
       }
       const anchor = place.before ?? place.after;
-      let at = place.position === 'top' ? 0 : target.tasks.length;
+      // As the server places it: at the bottom, or at the top of a done column (most recent first).
+      const where = place.position ?? (target.category === 'done' ? 'top' : 'bottom');
+      let at = where === 'top' ? 0 : target.tasks.length;
       if (anchor) {
         const i = target.tasks.findIndex((t) => t.id === anchor);
         if (i >= 0) at = place.before ? i : i + 1;

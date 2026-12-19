@@ -78,7 +78,7 @@ Managers and admins can add, rename, reorder, and remove columns per project. Ea
 | `title`       | string    | Required, up to 200 characters.                                                                        |
 | `description` | Markdown  | Optional.                                                                                              |
 | `column`      | reference | Required. Defaults to the first `backlog` column, or the first `ready` column if the project has none. |
-| `position`    | rank      | Fractional ordering within the column.                                                                 |
+| `position`    | rank      | Fractional ordering within the column. New arrivals go to the bottom; in a `done` column, to the top.  |
 | `assignee`    | account   | Zero or one. Must have write access to the project, by grant or by role.                               |
 | `reviewer`    | account   | Zero or one. Must have write access to the project and can't be the assignee. See 4.7.                 |
 | `labels`      | list      | Zero or more from the project's labels.                                                                |
@@ -264,7 +264,7 @@ The access column shows the minimum needed. `read` and `write` mean a grant at t
 | `add_attachment`    | write   | Attach a file to a task. Attaching to a project needs manager.                                                                                                     |
 | `remove_attachment` | write   | Soft-delete a task attachment. Project-level attachments need manager.                                                                                             |
 | `archive_task`      | write   | Archive a task. A manager or admin can restore it.                                                                                                                 |
-| `restore_task`      | manager | Restore an archived task to the bottom of the column it was archived from.                                                                                         |
+| `restore_task`      | manager | Restore an archived task to the bottom of the column it was archived from (top of a done column).                                                                  |
 | `manage_project`    | manager | Create, update, archive, or restore projects, columns, labels, and milestones, and change project settings.                                                        |
 | `manage_access`     | admin   | Create or deactivate accounts, set roles, set grants, and set a person's password.                                                                                 |
 

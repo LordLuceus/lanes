@@ -76,6 +76,58 @@ test.describe('board', () => {
     await expect(cardLink(page, first)).toBeFocused();
   });
 
+  test('Done shows the most recently finished task first', async ({ page, project }) => {
+    const old = await project.task('Finished long ago', { column: 'Done' });
+    const viaMenu = await project.task('By the menu', { column: 'In Progress' });
+    const viaKeys = await project.task('By the keyboard', { column: 'Ready for Review' });
+    await page.goto(`/p/${project.key}`);
+
+    await page.getByRole('button', { name: `Move ${viaMenu} to…` }).click();
+    await page.getByRole('menuitem', { name: 'Done' }).click();
+    await expect(announcement(page)).toHaveText(`Moved ${viaMenu} to Done.`);
+    expect(await cardsIn(page, 'Done')).toEqual([viaMenu, old]);
+    await expect(cardLink(page, viaMenu)).toBeFocused();
+
+    await cardLink(page, viaKeys).focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(announcement(page)).toHaveText(`Moved ${viaKeys} to Done.`);
+    expect(await cardsIn(page, 'Done')).toEqual([viaKeys, viaMenu, old]);
+    await expect(cardLink(page, viaKeys)).toBeFocused();
+
+    // A task added straight to Done counts as just finished too.
+    await page.getByLabel('Add a task to Done').fill('Done already');
+    await page.getByLabel('Add a task to Done').press('Enter');
+    await expect(announcement(page)).toHaveText(`Created ${project.key}-4 in Done.`);
+    await expect.poll(() => cardsIn(page, 'Done')).toEqual([`${project.key}-4`, viaKeys, viaMenu, old]);
+
+    // The order is the server's, not only the page's.
+    await page.reload();
+    expect(await cardsIn(page, 'Done')).toEqual([`${project.key}-4`, viaKeys, viaMenu, old]);
+    // Other columns still add at the bottom.
+    await page.getByRole('button', { name: `Move ${old} to…` }).click();
+    await page.getByRole('menuitem', { name: 'Ready for Review' }).click();
+    await expect(announcement(page)).toHaveText(`Moved ${old} to Ready for Review.`);
+    const waiting = await project.task('Waiting', { column: 'Todo' });
+    await page.reload();
+    await page.getByRole('button', { name: `Move ${waiting} to…` }).click();
+    await page.getByRole('menuitem', { name: 'Ready for Review' }).click();
+    await expect(announcement(page)).toHaveText(`Moved ${waiting} to Ready for Review.`);
+    expect(await cardsIn(page, 'Ready for Review')).toEqual([old, waiting]);
+  });
+
+  test('a card moved to Done shows at the top at once, before the server answers', async ({ page, project }) => {
+    const old = await project.task('Finished long ago', { column: 'Done' });
+    const id = await project.task('Just finished', { column: 'In Progress' });
+    await page.goto(`/p/${project.key}`);
+    await slowWrites(page, 1500);
+    await page.getByRole('button', { name: `Move ${id} to…` }).click();
+    await page.getByRole('menuitem', { name: 'Done' }).click();
+    await expect.poll(() => cardsIn(page, 'Done'), { timeout: 1000 }).toEqual([id, old]);
+    await expect(announcement(page)).toHaveText('');
+    await expect(announcement(page)).toHaveText(`Moved ${id} to Done.`);
+    expect(await cardsIn(page, 'Done')).toEqual([id, old]);
+  });
+
   test('moving into a blocked column asks for the reason', async ({ page, project }) => {
     const id = await project.task('Wait for legal', { column: 'Todo' });
     await page.goto(`/p/${project.key}`);

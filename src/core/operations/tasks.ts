@@ -189,6 +189,10 @@ type Placement = { position?: 'top' | 'bottom'; before?: string; after?: string 
 /**
  * Fractional ranking (SPEC §4.2): picks a position between the neighbours,
  * renumbering the column when the gap gets too small to split.
+ *
+ * With no place given, a task goes to the bottom of the column, except in a
+ * `done` column, where it goes to the top: what was finished last is what
+ * people look for there.
  */
 async function rankIn(ctx: Ctx, column: ColumnRow, moving: string | null, place: Placement, key: string): Promise<number> {
   const load = async () =>
@@ -218,7 +222,8 @@ async function rankIn(ctx: Ctx, column: ColumnRow, moving: string | null, place:
       return hi - lo > 1e-6 && mid > lo && mid < hi ? mid : null;
     }
     if (!rows.length) return 1;
-    return place.position === 'top' ? rows[0].position - 1 : rows.at(-1)!.position + 1;
+    const where = place.position ?? (column.category === 'done' ? 'top' : 'bottom');
+    return where === 'top' ? rows[0].position - 1 : rows.at(-1)!.position + 1;
   };
   let pos = compute();
   if (pos === null) {
@@ -403,7 +408,7 @@ export const moveTask = defineOperation({
   title: 'Move task',
   description:
     'Move a task to a column, given by name or by category (backlog, ready, active, blocked, review, done, cancelled), ' +
-    'and optionally place it: `position` top or bottom (default bottom), or `before`/`after` another task in that column. ' +
+    'and optionally place it: `position` top or bottom (default bottom; top in a done column, so the most recently finished task is first), or `before`/`after` another task in that column. ' +
     'Submitting for review, approving and sending back are all moves: to a review, done or active column.',
   access: 'write',
   hints: { readOnly: false, destructive: false, idempotent: true },
@@ -475,7 +480,7 @@ export const restoreTask = defineOperation({
   name: 'restore_task',
   title: 'Restore task',
   description:
-    'Restore an archived task (managers and admins). It returns to the bottom of the column it was archived from. ' +
+    'Restore an archived task (managers and admins). It returns to the bottom of the column it was archived from (the top, if that is a done column). ' +
     'Find archived tasks with search_tasks and `include_archived`.',
   access: 'manager',
   hints: { readOnly: false, destructive: false, idempotent: true },
@@ -485,7 +490,7 @@ export const restoreTask = defineOperation({
     const { task } = await requireTask(ctx, input.task, 'manage', 'Restoring archived tasks');
     if (!task.archived_at) return { task: summary(task), warnings: [] as string[] };
     const column = (await listColumns(ctx.db, task.project_id)).find((c) => c.id === task.column_id)!;
-    const position = await rankIn(ctx, column, task.uuid, { position: 'bottom' }, task.project);
+    const position = await rankIn(ctx, column, task.uuid, {}, task.project);
     await ctx.db
       .updateTable('task')
       .set({ archived_at: null, position, version: sql`version + 1`, updated_at: sql`clock_timestamp()` })

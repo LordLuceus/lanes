@@ -4,6 +4,7 @@ import pg from 'pg';
 
 import type { DB } from './types.gen';
 import * as m001 from './migrations/001_core';
+import * as m002 from './migrations/002_done_newest_first';
 
 export type Db = Kysely<DB>;
 
@@ -19,6 +20,7 @@ export function createDb(connectionString: string): { db: Db; pool: pg.Pool } {
 // and the bundled server (no filesystem scan at runtime).
 const migrations: Record<string, Migration> = {
   '001_core': m001,
+  '002_done_newest_first': m002,
 };
 
 export async function migrateToLatest(db: Kysely<any>): Promise<void> {

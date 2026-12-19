@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import * as doneNewestFirst from './db/migrations/002_done_newest_first';
 import { expectError, makeWorld, type World } from '../../test/harness';
 
 let w: World;
@@ -268,6 +269,61 @@ describe('archive_task', () => {
     expect((await w.run(w.reader, 'get_task', { task: 'WEB-1' })).archived).toBe(true);
     expect((await w.run(w.reader, 'search_tasks', { project: 'WEB', include_archived: true })).tasks).toHaveLength(1);
     expect(await w.db.selectFrom('task').select('id').execute()).toHaveLength(1);
+  });
+});
+
+describe('done columns show the most recent first', () => {
+  it('a task moved or created into a done column lands at the top', async () => {
+    await create({ column: 'Todo' });
+    await create({ column: 'Todo' });
+    await create({ column: 'Todo' });
+    await w.run(w.writer, 'move_task', { task: 'WEB-2', column: 'Done' });
+    await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'done' });
+    expect(await column('Done')).toEqual(['WEB-1', 'WEB-2']);
+    await create({ column: 'Done' });
+    expect(await column('Done')).toEqual(['WEB-4', 'WEB-1', 'WEB-2']);
+    // Every other column still adds at the bottom.
+    await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'Todo' });
+    expect(await column('Todo')).toEqual(['WEB-3', 'WEB-1']);
+  });
+
+  it('a place that is asked for still wins', async () => {
+    await create({ column: 'Done' });
+    await create({ column: 'Done' });
+    await create({ column: 'Todo' });
+    await create({ column: 'Todo' });
+    expect(await column('Done')).toEqual(['WEB-2', 'WEB-1']);
+    await w.run(w.writer, 'move_task', { task: 'WEB-3', column: 'Done', position: 'bottom' });
+    await w.run(w.writer, 'move_task', { task: 'WEB-4', column: 'Done', after: 'WEB-2' });
+    expect(await column('Done')).toEqual(['WEB-2', 'WEB-4', 'WEB-1', 'WEB-3']);
+  });
+
+  it('a task restored into a done column goes to the top too', async () => {
+    await create({ column: 'Done' });
+    await create({ column: 'Done' });
+    await w.run(w.writer, 'archive_task', { task: 'WEB-1' });
+    await w.run(w.manager, 'restore_task', { task: 'WEB-1' });
+    expect(await column('Done')).toEqual(['WEB-1', 'WEB-2']);
+  });
+
+  it('the migration turns the old order of done columns round and leaves the others alone', async () => {
+    for (let i = 0; i < 3; i++) await create({ column: 'Todo' });
+    for (let i = 0; i < 3; i++) await create({ column: 'Done' });
+    // As it was before the change: oldest first.
+    await w.run(w.writer, 'move_task', { task: 'WEB-4', column: 'Done', position: 'top' });
+    await w.run(w.writer, 'move_task', { task: 'WEB-6', column: 'Done', position: 'bottom' });
+    expect(await column('Done')).toEqual(['WEB-4', 'WEB-5', 'WEB-6']);
+    await w.run(w.writer, 'archive_task', { task: 'WEB-5' });
+
+    await doneNewestFirst.up(w.db as never);
+    expect(await column('Done')).toEqual(['WEB-6', 'WEB-4']);
+    expect(await column('Todo')).toEqual(['WEB-1', 'WEB-2', 'WEB-3']);
+    // Archived tasks keep their place among the others.
+    await w.db.updateTable('task').set({ archived_at: null }).where('seq', '=', 5).execute();
+    expect(await column('Done')).toEqual(['WEB-6', 'WEB-5', 'WEB-4']);
+    // New arrivals go above them all.
+    await w.run(w.writer, 'move_task', { task: 'WEB-1', column: 'Done' });
+    expect(await column('Done')).toEqual(['WEB-1', 'WEB-6', 'WEB-5', 'WEB-4']);
   });
 });
 
