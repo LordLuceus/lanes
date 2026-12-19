@@ -1,6 +1,7 @@
 import { Loading, Show, createMemo } from 'solid-js';
 
 import { Announcer } from './components/announcer';
+import { FreshData } from './components/FreshData';
 import { getSession } from './lib/api';
 import { Router } from './router';
 import './App.css';
@@ -68,6 +69,7 @@ export default function App() {
     <Router>
       {(props) => (
         <Announcer>
+          <FreshData />
           <a
             href="#main"
             onClick={skipToContent}
