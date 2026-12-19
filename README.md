@@ -34,6 +34,7 @@ The first visit shows a setup form that creates the first admin. After that, adm
 | `pnpm dev`                                    | Dev server with SSR                                                               |
 | `pnpm build` / `pnpm start`                   | Production build and Node server                                                  |
 | `pnpm test`                                   | Vitest: service layer, REST and MCP against `toralane_test`, plus component tests |
+| `pnpm test:e2e`                               | Playwright: builds, then drives every page in a browser (see Browser tests)       |
 | `pnpm format` / `pnpm format:check`           | oxfmt: rewrite files, or only verify them                                         |
 | `pnpm lint` / `pnpm typecheck`                | oxlint over the whole repo, and `tsc`                                             |
 | `pnpm check`                                  | Format check, lint and typecheck in one go                                        |
@@ -44,7 +45,7 @@ The first visit shows a setup form that creates the first admin. After that, adm
 Checks run in two places:
 
 - **Before each commit:** a git hook (`.githooks/pre-commit`) runs `pnpm check` and stops the commit if it fails. A second hook (`.githooks/commit-msg`) requires the message to name its task in square brackets, for example `[TL-22] Add the formatter`. A fresh `pnpm install` switches the hook on; in an existing checkout run `pnpm prepare` once.
-- **On GitHub:** `.github/workflows/ci.yml` checks that every new commit message has a task key, then runs the format check, lint, typecheck, tests (against a Postgres service) and a production build on every push to `master` and every pull request.
+- **On GitHub:** `.github/workflows/ci.yml` checks that every new commit message has a task key, then runs the format check, lint, typecheck, tests (against a Postgres service), a production build and the browser tests on every push to `master` and every pull request.
 
 The package manager is [pnpm](https://pnpm.io), pinned by the `packageManager` field (run `corepack enable pnpm` once to get it). Its settings are in `pnpm-workspace.yaml`:
 
@@ -54,6 +55,18 @@ The package manager is [pnpm](https://pnpm.io), pinned by the `packageManager` f
 `pnpm db:migrate` first backs the database up with `pnpm db:backup` (to `~/toralane-backups`, newest 30 kept; set `BACKUP_DIR` to change it). To restore: `pg_restore --clean --if-exists -d "$DATABASE_URL" <file>`.
 
 Tests use the database in `TEST_DATABASE_URL` (default `postgres://toralane@127.0.0.1:5432/toralane_test`) and truncate it between tests. They refuse to run unless the database name ends in `_test`.
+
+### Browser tests
+
+`pnpm test:e2e` builds the app, starts it on port 3200 and drives it in headless Chromium with [Playwright](https://playwright.dev). The tests are in `e2e/`, one file per page. They cover what the user does and what a screen reader is told: headings, names, where focus goes, what is announced, and [axe](https://github.com/dequelabs/axe-core) checks of every page in light, dark and phone layouts.
+
+- **First time:** `pnpm exec playwright install chromium-headless-shell` downloads the browser.
+- **Database:** every run drops and recreates `toralane_e2e` (set `E2E_DATABASE_URL` to change it; the name must end in `_e2e`). No other database is touched.
+- **One test:** `pnpm exec playwright test task-panel -g "priority"` (after `pnpm build`; the tests run the build, not the source).
+- **When a test fails:** `e2e/.results/<test>/error-context.md` holds the page as a screen reader would see it at that moment, next to a trace for `pnpm exec playwright show-trace`.
+- **Writing one:** `e2e/world.ts` has the shared accounts (an admin, a writer, a reader, an agent), a `project` fixture that gives each test its own project, and `rest()` for arranging data or changing it "from elsewhere" while a page is open. Find things the way a user would: by role, label and text.
+
+The automated checks don't replace listening to a page with a screen reader.
 
 ## Connecting an agent
 
@@ -195,6 +208,7 @@ src/routes/          Pages (file-system routing)
 src/components/      Board, task panel, live-region announcer, Markdown
 scripts/             Migrations and the stdio MCP wrapper
 test/harness.ts      Test database and a world of accounts covering every role and grant
+e2e/                 Browser tests (Playwright), one file per page; world.ts has the shared accounts and helpers
 ```
 
 ### Adding a feature
@@ -203,6 +217,7 @@ test/harness.ts      Test database and a world of accounts covering every role a
 2. Write the tests, then define the operation with `defineOperation` in `src/core/operations/` and add it to the list in `src/core/index.ts`. Set `mcp: true` and it becomes an MCP tool.
 3. Add a line to the route table in `src/server/http.ts` for REST.
 4. Add it to the UI: a server function in `src/lib/api.ts` (writes wrapped in `src/lib/mutations.ts`) and the page or control that uses it. This step is not optional: anything one surface can do, every surface must be able to do.
+5. Add a browser test in `e2e/` for what the user does with it, including where focus goes and what is announced.
 
 Authorisation never goes in an adapter: check access with `requireProject` / `requireRole` inside the operation.
 

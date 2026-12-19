@@ -1,0 +1,113 @@
+// Automated accessibility checks (SPEC §9). They catch what a machine can: names, roles,
+// contrast, structure. They do not replace listening to the pages with a screen reader.
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+
+import { ACCOUNTS, expect, rest, test, type Project } from './world';
+
+/** Every page, in a state with something on it. */
+const pages: Record<string, (page: Page, project: Project, task: string) => Promise<unknown>> = {
+  projects: (page) => page.goto('/'),
+  board: (page, project) => page.goto(`/p/${project.key}`),
+  'board with a task open': async (page, project, task) => {
+    await page.goto(`/p/${project.key}?task=${task}`);
+    await expect(page.getByRole('complementary').getByLabel('Title')).toBeVisible();
+    await page.getByRole('button', { name: 'Edit description' }).click();
+  },
+  'project settings': (page, project) => page.goto(`/p/${project.key}/settings`),
+  search: (page, project) => page.goto(`/search?project=${project.key}`),
+  people: (page) => page.goto('/people'),
+  account: (page) => page.goto('/account'),
+  'page not found': (page) => page.goto('/nowhere'),
+};
+
+async function arrange(project: Project) {
+  await rest('POST', `/projects/${project.key}/labels`, { name: 'Bug', colour: 'red' });
+  await rest('POST', `/projects/${project.key}/labels`, { name: 'Docs', colour: 'yellow' });
+  const task = await project.task('Write the *guide*', {
+    column: 'Todo',
+    priority: 'urgent',
+    labels: ['Bug', 'Docs'],
+    due_date: '2027-01-02',
+    assignee: ACCOUNTS.agent.username,
+    description: 'A [link](https://example.com), `code` and a list:\n\n- one\n- two',
+  });
+  await project.task('Stuck', { column: 'Blocked', blocked_reason: 'Waiting for a vendor', priority: 'high' });
+  await project.task('Low one', { column: 'Done', priority: 'low' });
+  await rest('POST', `/tasks/${task}/comments`, { body: 'A comment' });
+  return task;
+}
+
+async function violations(page: Page) {
+  // Let the page settle: a loading placeholder is not the page. (The h1 is there even behind a dialog.)
+  await expect(page.locator('h1')).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join('; ')})`);
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`accessibility checks, ${scheme}`, () => {
+    test.use({ colorScheme: scheme });
+    for (const [name, visit] of Object.entries(pages)) {
+      test(name, async ({ page, project }) => {
+        await visit(page, project, await arrange(project));
+        expect(await violations(page)).toEqual([]);
+      });
+    }
+
+    test('sign in', async ({ browser }) => {
+      const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, colorScheme: scheme });
+      const page = await context.newPage();
+      await page.goto('/login');
+      expect(await violations(page)).toEqual([]);
+      await context.close();
+    });
+
+    test('dialogs', async ({ page, project }) => {
+      const task = await arrange(project);
+      await page.goto('/');
+      await page.getByRole('button', { name: 'New project' }).click();
+      await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+
+      await page.goto(`/p/${project.key}?task=${task}`);
+      await page.getByLabel('Add a comment').fill('Draft');
+      await page.getByRole('complementary').getByRole('button', { name: 'Close' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+  });
+}
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const [name, visit] of Object.entries(pages)) {
+    test(`${name}: passes the checks and nothing is cut off sideways`, async ({ page, project }) => {
+      await visit(page, project, await arrange(project));
+      expect(await violations(page)).toEqual([]);
+      // The board scrolls sideways inside itself; the page as a whole never should.
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('the header keeps every link reachable', async ({ page }) => {
+    await page.goto('/');
+    for (const name of ['Projects', 'Search', 'People'])
+      await expect(page.getByRole('navigation').getByRole('link', { name })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeInViewport();
+  });
+
+  test('a task opens over the whole screen and closes back to the board', async ({ page, project }) => {
+    const task = await project.task('Pocket', { column: 'Todo' });
+    await page.goto(`/p/${project.key}`);
+    await page.locator(`[data-card-link="${task}"]`).click();
+    const panel = (await page.getByRole('complementary').boundingBox())!;
+    expect(panel.width).toBe(390);
+    await page.getByRole('complementary').getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+  });
+});

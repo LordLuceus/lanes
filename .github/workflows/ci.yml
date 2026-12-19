@@ -65,6 +65,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # The browser tests drive the build just made, on their own database (toralane_e2e).
+      - run: pnpm exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm exec playwright test
+      - name: Keep the browser test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-report
+          path: |
+            e2e/.report
+            e2e/.results
+          retention-days: 7
 
   # Builds the production image and starts it with its database, exactly as
   # compose.yaml would on a server, then checks that it answers.

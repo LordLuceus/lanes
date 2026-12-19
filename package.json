@@ -15,6 +15,7 @@
     "db:codegen": "kysely-codegen --dialect postgres --env-file .env --out-file src/core/db/types.gen.ts --exclude-pattern 'kysely_*'",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
+    "test:e2e": "pnpm build && playwright test",
     "mcp:stdio": "node scripts/mcp-stdio.mjs",
     "db:backup": "node --env-file-if-exists=.env scripts/backup.mjs",
     "format": "oxfmt",
@@ -41,7 +42,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@modelcontextprotocol/client": "^2.4.0",
+    "@playwright/test": "^1.66.0",
     "@solidjs/diagnostics": "^2.0.0",
     "@solidjs/testing-library": "^1.0.0-rc.2",
     "@solidjs/vite-plugin": "^3.0.0",

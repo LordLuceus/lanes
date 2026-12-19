@@ -1,0 +1,118 @@
+// oxlint-disable no-empty-pattern -- Playwright requires a fixture's first argument to be a destructuring pattern, even an empty one.
+// The accounts the browser tests share, and a REST client for arranging data and for making
+// changes "from elsewhere" (as an agent would) while a page is open.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { test as base, expect, type Browser, type Page } from '@playwright/test';
+import pg from 'pg';
+
+import { APP_URL, DATABASE_URL } from './env';
+
+const authFile = (name: string) => fileURLToPath(new URL(`./.auth/${name}`, import.meta.url));
+
+export const PASSWORD = 'browser-test-password';
+/** Everyone but the agent can sign in. `state` is the signed-in browser state saved by accounts.setup.ts. */
+export const ACCOUNTS = {
+  admin: { username: 'ada', name: 'Ada Admin', email: 'ada@example.com', role: 'admin', state: authFile('ada.json') },
+  writer: { username: 'wes', name: 'Wes Writer', email: 'wes@example.com', role: 'member', state: authFile('wes.json') },
+  reader: { username: 'rita', name: 'Rita Reader', email: 'rita@example.com', role: 'member', state: authFile('rita.json') },
+  agent: { username: 'bot', name: 'Build Bot', role: 'member' },
+} as const;
+export const TOKEN_FILE = authFile('ada-token.txt');
+
+/** Calls the REST API as the admin. Throws unless the call succeeds. */
+export async function rest<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${APP_URL}/api/v1${path}`, {
+    method,
+    headers: { authorization: `Bearer ${readFileSync(TOKEN_FILE, 'utf8')}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}: ${text}`);
+  return text ? JSON.parse(text) : (undefined as T);
+}
+
+export interface Project {
+  key: string;
+  name: string;
+  /** Adds a task over REST and returns its id. */
+  task: (title: string, fields?: Record<string, unknown>) => Promise<string>;
+}
+
+// Projects made by the test now running. They are deleted afterwards, straight from the database
+// (the app only archives): the project lists show 100 at most, and a full run makes more than that.
+const madeHere: string[] = [];
+async function deleteProjects() {
+  if (!madeHere.length) return;
+  if (!new URL(DATABASE_URL).pathname.endsWith('_e2e')) throw new Error('Not a browser-test database.');
+  const db = new pg.Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  await db.query('delete from project where key = any($1)', [madeHere.splice(0)]);
+  await db.end();
+}
+
+let made = 0;
+/** A project key (or the stem of a username) no other test uses. `willBeProject` has it deleted after the test. */
+export function uniqueKey(willBeProject = false) {
+  const key = `E${(Date.now() % 1e6).toString(36)}${(made++).toString(36)}${Math.floor(Math.random() * 36).toString(36)}`.toUpperCase();
+  if (willBeProject) madeHere.push(key);
+  return key;
+}
+
+export async function makeProject(name?: string): Promise<Project> {
+  const key = uniqueKey(true);
+  name ??= `Project ${key}`;
+  await rest('POST', '/projects', { key, name });
+  await rest('PUT', `/accounts/${ACCOUNTS.writer.username}/grants/${key}`, { level: 'write' });
+  await rest('PUT', `/accounts/${ACCOUNTS.reader.username}/grants/${key}`, { level: 'read' });
+  await rest('PUT', `/accounts/${ACCOUNTS.agent.username}/grants/${key}`, { level: 'write' });
+  return {
+    key,
+    name,
+    task: async (title, fields = {}) => (await rest('POST', '/tasks', { project: key, title, ...fields })).task.id,
+  };
+}
+
+/** `project` is a fresh project with the default columns: the writer and the agent can write, the reader can read. */
+export const test = base.extend<{ project: Project; cleanUp: void }>({
+  storageState: ACCOUNTS.admin.state,
+  cleanUp: [
+    async ({}, use) => {
+      await use();
+      await deleteProjects();
+    },
+    { auto: true },
+  ],
+  project: async ({}, use) => {
+    await use(await makeProject());
+  },
+});
+export { expect };
+
+/** The live region that announces saves, moves and errors. */
+export const announcement = (page: Page) => page.getByTestId('announcer');
+/** The live region that announces the page title after an in-app navigation. */
+export const routeAnnouncement = (page: Page) => page.getByTestId('route-announcer');
+export const card = (page: Page, id: string) => page.locator(`[data-task="${id}"]`);
+export const cardLink = (page: Page, id: string) => page.locator(`[data-card-link="${id}"]`);
+export const column = (page: Page, name: string) => page.locator(`[data-column="${name}"]`);
+/** The ids of the cards in a column, top to bottom. */
+export const cardsIn = (page: Page, name: string) =>
+  column(page, name)
+    .locator('[data-task]')
+    .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.task));
+
+export async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
+}
+
+/** A second browser that nobody is signed in to. (A new context would otherwise start as the test's own account.) */
+export async function otherBrowser(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  return context.newPage();
+}
