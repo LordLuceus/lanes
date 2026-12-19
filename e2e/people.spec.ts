@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { ACCOUNTS, PASSWORD, announcement, expect, otherBrowser, rest, signIn, test, uniqueKey } from './world';
+import { ACCOUNTS, PASSWORD, announcement, answer, expect, otherBrowser, rest, signIn, test, uniqueKey } from './world';
 
 const person = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name }) });
 /** A throwaway account, so these tests never change the shared ones. */
@@ -108,8 +108,11 @@ test.describe('people', () => {
     const them = await makePerson();
     await page.goto('/people');
     const row = person(page, them.name);
-    page.once('dialog', (d) => d.accept());
     await row.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(page.getByRole('dialog', { name: `Deactivate ${them.name}?` })).toContainText(
+      'They can no longer sign in and their tokens stop working.',
+    );
+    await answer(page, `Deactivate ${them.name}?`, 'Deactivate');
     await expect(announcement(page)).toHaveText(`${them.name} deactivated.`);
     await expect(row.getByText('· deactivated')).toBeVisible();
 

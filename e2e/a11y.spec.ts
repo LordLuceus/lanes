@@ -77,6 +77,11 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('complementary').getByRole('button', { name: 'Close' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       expect(await violations(page)).toEqual([]);
+
+      await page.goto(`/p/${project.key}/settings`);
+      await page.getByRole('button', { name: 'Archive project' }).click();
+      await expect(page.getByRole('dialog', { name: `Archive ${project.name}?` })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
     });
   });
 }

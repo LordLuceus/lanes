@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { announcement, expect, rest, test } from './world';
+import { announcement, answer, expect, rest, test } from './world';
 
 const row = (page: Page, name: RegExp | string) => page.getByRole('group', { name });
 
@@ -54,8 +54,8 @@ test.describe('project settings', () => {
     ]);
     expect(board.columns[0]).toMatchObject({ category: 'review', wip_limit: 2 });
 
-    page.once('dialog', (d) => d.accept());
     await testing.getByRole('button', { name: 'Delete' }).click();
+    await answer(page, 'Delete the column Testing?', 'Delete column');
     await expect(announcement(page)).toHaveText('Column Testing deleted.');
     await expect(testing).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 2, name: 'Columns' })).toBeFocused();
@@ -65,10 +65,10 @@ test.describe('project settings', () => {
     await project.task('Occupant', { column: 'Backlog' });
     await page.goto(`/p/${project.key}/settings`);
     await expect(row(page, 'Backlog (1 task)')).toBeVisible();
-    page.once('dialog', (d) => d.accept());
     await row(page, /^Backlog /)
       .getByRole('button', { name: 'Delete' })
       .click();
+    await answer(page, 'Delete the column Backlog?', 'Delete column');
     await expect(announcement(page).getByText('Error:')).toBeVisible();
     await expect(row(page, /^Backlog /)).toBeVisible();
   });
@@ -95,20 +95,36 @@ test.describe('project settings', () => {
     await expect(chip).toHaveAttribute('data-colour', 'purple');
 
     await page.goBack();
-    page.once('dialog', (d) => d.accept());
     await row(page, 'Defect').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('dialog', { name: 'Delete the label Defect?' })).toContainText(
+      'It is removed from every task that has it.',
+    );
+    await answer(page, 'Delete the label Defect?', 'Delete label');
     await expect(announcement(page)).toHaveText('Label Defect deleted.');
     await expect(page.getByRole('heading', { level: 2, name: 'Labels' })).toBeFocused();
     expect((await rest('GET', `/tasks/${id}`)).labels).toEqual([]);
   });
 
-  test('declining a confirmation changes nothing', async ({ page, project }) => {
+  test('a confirmation starts on Cancel, and Cancel or Escape changes nothing', async ({ page, project }) => {
     await page.goto(`/p/${project.key}/settings`);
-    page.once('dialog', (d) => d.dismiss());
-    await row(page, /^Backlog /)
-      .getByRole('button', { name: 'Delete' })
-      .click();
+    const remove = row(page, /^Backlog /).getByRole('button', { name: 'Delete' });
+    const dialog = page.getByRole('dialog', { name: 'Delete the column Backlog?' });
+
+    await remove.click();
+    // Focus starts on the safe answer, so Enter by reflex deletes nothing.
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(remove).toBeFocused();
+
+    await remove.click();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(remove).toBeFocused();
+
     await expect(row(page, /^Backlog /)).toBeVisible();
     await expect(announcement(page)).toHaveText('');
+    expect((await rest('GET', `/projects/${project.key}/board`)).columns[0].name).toBe('Backlog');
   });
 });

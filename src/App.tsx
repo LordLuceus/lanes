@@ -1,6 +1,7 @@
 import { Loading, Show, createMemo } from 'solid-js';
 
 import { Announcer } from './components/announcer';
+import { ConfirmProvider } from './components/confirm';
 import { FreshData } from './components/FreshData';
 import { getSession } from './lib/api';
 import { Router } from './router';
@@ -69,23 +70,25 @@ export default function App() {
     <Router>
       {(props) => (
         <Announcer>
-          <FreshData />
-          <a
-            href="#main"
-            onClick={skipToContent}
-            class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-2"
-          >
-            Skip to content
-          </a>
-          <div class="flex h-dvh flex-col">
-            <Loading fallback={<div class="h-12 border-b border-line bg-surface" />}>
-              <Header />
-            </Loading>
-            {/* Pages scroll here; the board page fills it and scrolls its own regions. */}
-            <div class="relative min-h-0 flex-1 overflow-auto">
-              <Loading fallback={<main class="p-6 text-muted">Loading…</main>}>{props.children}</Loading>
+          <ConfirmProvider>
+            <FreshData />
+            <a
+              href="#main"
+              onClick={skipToContent}
+              class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-2"
+            >
+              Skip to content
+            </a>
+            <div class="flex h-dvh flex-col">
+              <Loading fallback={<div class="h-12 border-b border-line bg-surface" />}>
+                <Header />
+              </Loading>
+              {/* Pages scroll here; the board page fills it and scrolls its own regions. */}
+              <div class="relative min-h-0 flex-1 overflow-auto">
+                <Loading fallback={<main class="p-6 text-muted">Loading…</main>}>{props.children}</Loading>
+              </div>
             </div>
-          </div>
+          </ConfirmProvider>
         </Announcer>
       )}
     </Router>

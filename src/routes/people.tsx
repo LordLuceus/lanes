@@ -4,6 +4,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 
 import { Tokens } from '../components/Tokens';
 import { useReport } from '../components/announcer';
+import { useConfirm } from '../components/confirm';
 import { getAccounts, getProjects, getSession } from '../lib/api';
 import { manageAccess } from '../lib/mutations';
 import { ROLES, type AccountRow, type ProjectList } from '../lib/types';
@@ -29,6 +30,7 @@ function RoleSelect(props: { id: string; value: string }) {
 
 function Account(props: { account: AccountRow; projects: Project[]; isSelf: boolean }) {
   const report = useReport();
+  const confirm = useConfirm();
   const [showTokens, setShowTokens] = createSignal(false);
   const a = () => props.account;
   const id = () => `acct-${a().username}`;
@@ -42,8 +44,15 @@ function Account(props: { account: AccountRow; projects: Project[]; isSelf: bool
       `${a().name} is now a${role === 'admin' ? 'n' : ''} ${role}.`,
     );
   };
-  const setActive = (active: boolean) => {
-    if (!active && !confirm(`Deactivate ${a().name}? They can no longer sign in and their tokens stop working.`)) return;
+  const setActive = async (active: boolean) => {
+    if (!active) {
+      const sure = await confirm({
+        title: `Deactivate ${a().name}?`,
+        consequence: 'They can no longer sign in and their tokens stop working. You can reactivate the account later.',
+        action: 'Deactivate',
+      });
+      if (!sure) return;
+    }
     void report(
       manageAccess({ action: active ? 'reactivate_account' : 'deactivate_account', username: a().username }),
       `${a().name} ${active ? 'reactivated' : 'deactivated'}.`,

@@ -75,8 +75,23 @@ export async function makeProject(name?: string): Promise<Project> {
 }
 
 /** `project` is a fresh project with the default columns: the writer and the agent can write, the reader can read. */
-export const test = base.extend<{ project: Project; cleanUp: void }>({
+export const test = base.extend<{ project: Project; cleanUp: void; noBrowserDialogs: void }>({
   storageState: ACCOUNTS.admin.state,
+  // The app asks its questions in its own dialogs (TL-8). A browser alert, confirm or prompt fails the test.
+  noBrowserDialogs: [
+    async ({ page }, use) => {
+      const seen: string[] = [];
+      page.on('dialog', (dialog) => {
+        // Leaving a page with unsaved text is the browser's own question (and a test's `goto` means "leave").
+        if (dialog.type() === 'beforeunload') return void dialog.accept().catch(() => {});
+        seen.push(`${dialog.type()}: ${dialog.message()}`);
+        void dialog.dismiss().catch(() => {});
+      });
+      await use();
+      expect(seen, 'browser dialogs opened').toEqual([]);
+    },
+    { auto: true },
+  ],
   cleanUp: [
     async ({}, use) => {
       await use();
@@ -115,4 +130,11 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
 export async function otherBrowser(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   return context.newPage();
+}
+
+/** Answers the app's confirmation dialog with one of its buttons. */
+export async function answer(page: Page, question: string | RegExp, button: string) {
+  const dialog = page.getByRole('dialog', { name: question });
+  await dialog.getByRole('button', { name: button, exact: true }).click();
+  await expect(dialog).toBeHidden();
 }

@@ -1,4 +1,4 @@
-import { ACCOUNTS, announcement, expect, makeProject, test, uniqueKey } from './world';
+import { ACCOUNTS, announcement, answer, expect, makeProject, test, uniqueKey } from './world';
 
 test.describe('projects', () => {
   test('the list is outlined by headings and says your access', async ({ page, project }) => {
@@ -48,8 +48,8 @@ test.describe('projects', () => {
   test('an archived project leaves the list and can be restored from it', async ({ page }) => {
     const project = await makeProject();
     await page.goto(`/p/${project.key}/settings`);
-    page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Archive project' }).click();
+    await answer(page, `Archive ${project.name}?`, 'Archive project');
     await expect(announcement(page)).toHaveText(`Project ${project.name} archived.`);
     await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: project.name })).toHaveCount(0);

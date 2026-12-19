@@ -3,6 +3,7 @@ import { useNavigate, type RouteDefinition, type RouteProps } from '@solidjs/rou
 import { For, Show, createMemo } from 'solid-js';
 
 import { useReport } from '../../../components/announcer';
+import { useConfirm } from '../../../components/confirm';
 import { CATEGORY_LABEL } from '../../../components/board/Board';
 import { getProject, getSession } from '../../../lib/api';
 import { manageProject } from '../../../lib/mutations';
@@ -88,6 +89,7 @@ function Details(props: { project: ProjectDetail }) {
 
 function ColumnRow(props: { project: string; column: Column; position: number; count: number }) {
   const report = useReport();
+  const confirm = useConfirm();
   const id = () => `col-${props.position}`;
   const save = async (e: SubmitEvent) => {
     e.preventDefault();
@@ -112,7 +114,12 @@ function ColumnRow(props: { project: string; column: Column; position: number; c
     if (saved && position !== props.position) document.getElementById(`col-${position}-save`)?.focus();
   };
   const remove = async () => {
-    if (!confirm(`Delete the column "${props.column.name}"?`)) return;
+    const sure = await confirm({
+      title: `Delete the column ${props.column.name}?`,
+      consequence: 'It is removed from the board. A column that still has tasks is not deleted.',
+      action: 'Delete column',
+    });
+    if (!sure) return;
     if (
       await report(
         manageProject({ action: 'remove_column', project: props.project, column: props.column.name }),
@@ -240,6 +247,7 @@ function Columns(props: { project: ProjectDetail }) {
 
 function LabelRow(props: { project: string; label: Label }) {
   const report = useReport();
+  const confirm = useConfirm();
   const id = () => `label-${slug(props.label.name)}`;
   const save = (e: SubmitEvent) => {
     e.preventDefault();
@@ -251,7 +259,12 @@ function LabelRow(props: { project: string; label: Label }) {
     );
   };
   const remove = async () => {
-    if (!confirm(`Delete the label "${props.label.name}"? It is removed from every task that has it.`)) return;
+    const sure = await confirm({
+      title: `Delete the label ${props.label.name}?`,
+      consequence: 'It is removed from every task that has it. This cannot be undone.',
+      action: 'Delete label',
+    });
+    if (!sure) return;
     if (
       await report(
         manageProject({ action: 'remove_label', project: props.project, label: props.label.name }),
@@ -348,9 +361,15 @@ function Labels(props: { project: ProjectDetail }) {
 
 function Archive(props: { project: ProjectDetail }) {
   const report = useReport();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const archive = async () => {
-    if (!confirm(`Archive the project ${props.project.name}? It disappears from every list until a manager or admin restores it.`)) return;
+    const sure = await confirm({
+      title: `Archive ${props.project.name}?`,
+      consequence: 'It disappears from every list until a manager or admin restores it from the Projects page. Nothing is deleted.',
+      action: 'Archive project',
+    });
+    if (!sure) return;
     if (await report(manageProject({ action: 'archive_project', project: props.project.key }), `Project ${props.project.name} archived.`)) {
       navigate('/');
     }
