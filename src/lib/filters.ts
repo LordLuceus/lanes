@@ -4,8 +4,10 @@
 import { PRIORITIES, type TaskSummary } from './types';
 
 export interface TaskFilters {
-  /** Words that must all be in the title or the id. */
+  /** Words that must all be in the title. */
   text?: string;
+  /** One or more task keys, in full ("WEB-12") or by number ("12"), separated by spaces or commas. */
+  key?: string;
   /** A username, or "none" for unassigned tasks. */
   assignee?: string;
   label?: string;
@@ -14,7 +16,7 @@ export interface TaskFilters {
   blocked?: boolean;
 }
 
-export const FILTER_FIELDS = ['text', 'assignee', 'label', 'priority', 'blocked'] as const;
+export const FILTER_FIELDS = ['text', 'key', 'assignee', 'label', 'priority', 'blocked'] as const;
 
 /** The filters in an address's query. Values that mean nothing are dropped. */
 export function readFilters(params: Record<string, string | string[] | undefined>): TaskFilters {
@@ -24,6 +26,7 @@ export function readFilters(params: Record<string, string | string[] | undefined
   };
   const out: TaskFilters = {};
   if (one('text')) out.text = one('text');
+  if (one('key')) out.key = one('key');
   if (one('assignee')) out.assignee = one('assignee');
   if (one('label')) out.label = one('label');
   const priority = one('priority');
@@ -37,14 +40,19 @@ export const activeFilters = (f: TaskFilters) => Object.keys(f).length;
 
 export function matches(task: TaskSummary, f: TaskFilters): boolean {
   if (f.text) {
-    const hay = `${task.id} ${task.title}`.toLowerCase();
-    if (
-      !f.text
-        .toLowerCase()
-        .split(/\s+/)
-        .every((word) => hay.includes(word))
-    )
-      return false;
+    const title = task.title.toLowerCase();
+    const words = f.text.toLowerCase().split(/\s+/);
+    if (!words.every((word) => title.includes(word))) return false;
+  }
+  if (f.key) {
+    // A whole key or a whole number: "1" must not also show 10 to 19.
+    const id = task.id.toUpperCase();
+    const number = id.slice(id.lastIndexOf('-') + 1);
+    const wanted = f.key
+      .toUpperCase()
+      .split(/[\s,]+/)
+      .filter(Boolean);
+    if (!wanted.some((k) => k === id || k === number)) return false;
   }
   if (f.assignee && (f.assignee === 'none' ? task.assignee !== null : task.assignee !== f.assignee)) return false;
   if (f.label && !task.labels.some((l) => l.toLowerCase() === f.label!.toLowerCase())) return false;

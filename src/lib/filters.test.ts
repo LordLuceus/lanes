@@ -19,8 +19,11 @@ const task = (over: Partial<TaskSummary> = {}): TaskSummary => ({
 
 describe('readFilters', () => {
   it('reads the filters it knows from the address and ignores everything else', () => {
-    expect(readFilters({ text: ' login ', assignee: 'wes', label: 'Bug', priority: 'high', blocked: 'yes', task: 'WEB-7' })).toEqual({
+    expect(
+      readFilters({ text: ' login ', key: ' web-7 ', assignee: 'wes', label: 'Bug', priority: 'high', blocked: 'yes', task: 'WEB-7' }),
+    ).toEqual({
       text: 'login',
+      key: 'web-7',
       assignee: 'wes',
       label: 'Bug',
       priority: 'high',
@@ -47,11 +50,31 @@ describe('matches', () => {
 
   it('lets every task through when nothing is set', () => yes({}));
 
-  it('finds every word of the text in the title or the id, whatever the case or order', () => {
+  it('finds every word of the text in the title, whatever the case or order', () => {
     yes({ text: 'login' });
     yes({ text: 'PAGE fix' });
-    yes({ text: 'web-7' });
     no({ text: 'login signup' });
+    // The key has a filter of its own.
+    no({ text: 'web-7' });
+  });
+
+  it('matches the task key in full or by its number alone, never by a part of it', () => {
+    yes({ key: 'WEB-7' });
+    yes({ key: 'web-7' });
+    yes({ key: '7' });
+    no({ key: 'WEB-70' });
+    no({ key: '70' });
+    no({ key: 'WEB' });
+    no({ key: 'API-7' });
+    yes({ key: '7' }, { id: 'WEB-7' });
+    no({ key: '7' }, { id: 'WEB-17' });
+  });
+
+  it('takes several keys, separated by spaces or commas, and shows any of them', () => {
+    yes({ key: '3, 7' });
+    yes({ key: 'web-3 WEB-7,9' });
+    no({ key: '3, 9' });
+    no({ key: ' , ' });
   });
 
   it('matches the assignee by username, and "none" means unassigned', () => {

@@ -129,6 +129,51 @@ test.describe('board filters', () => {
     await expect(announcement(page)).toHaveText('Showing 1 of 4 tasks.');
   });
 
+  test('the task key filter shows the tasks named, by key or by number', async ({ page, project }) => {
+    const t = await arrange(project);
+    await page.goto(`/p/${project.key}`);
+    await filters(page).click();
+    await page.getByLabel('Task key').fill(t.copy.toLowerCase());
+    await apply(page);
+    await expect(announcement(page)).toHaveText('Showing 1 of 4 tasks.');
+    expect(await shown(page)).toEqual([t.copy]);
+    expect(query(page)).toBe(`key=${t.copy.toLowerCase()}`);
+    await expect(filters(page)).toHaveText('Filters: 1 active');
+
+    // Numbers alone are enough, and several can be given.
+    await page.getByLabel('Task key').fill('1, 4');
+    await apply(page);
+    await expect(announcement(page)).toHaveText('Showing 2 of 4 tasks.');
+    expect(await shown(page)).toEqual([t.login, t.stuck]);
+
+    // It combines with the other filters.
+    await page.getByLabel('Blocked', { exact: true }).selectOption({ label: 'Blocked' });
+    await apply(page);
+    await expect(announcement(page)).toHaveText('Showing 1 of 4 tasks.');
+    expect(await shown(page)).toEqual([t.stuck]);
+
+    await page.reload();
+    await expect(page.getByLabel('Task key')).toHaveValue('1, 4');
+    expect(await shown(page)).toEqual([t.stuck]);
+
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(announcement(page)).toHaveText('Showing all 4 tasks.');
+    await expect(page.getByLabel('Task key')).toHaveValue('');
+    expect(query(page)).toBe('');
+
+    // The words filter looks at titles only now.
+    await page.getByLabel('Words in the title').fill(t.copy);
+    await apply(page);
+    await expect(announcement(page)).toHaveText('Showing 0 of 4 tasks.');
+  });
+
+  test('the task key filter works on the list too', async ({ page, project }) => {
+    await arrange(project);
+    await page.goto(`/p/${project.key}?view=list&key=2`);
+    await expect(page.getByRole('rowheader')).toHaveText(['Write docs']);
+    await expect(page.getByLabel('Task key')).toHaveValue('2');
+  });
+
   test('closing and reopening the filters keeps what was typed', async ({ page, project }) => {
     await arrange(project);
     await page.goto(`/p/${project.key}`);

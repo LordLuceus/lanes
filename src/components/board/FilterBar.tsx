@@ -1,4 +1,4 @@
-// The board's filters (SPEC §9): assignee, label, priority, blocked state and text, kept in the address.
+// The board's filters (SPEC §9): text, task key, assignee, label, priority and blocked state, kept in the address.
 // A native disclosure, closed until filters are wanted or in use, so the way from the page heading
 // to the board stays short for keyboard and screen reader users.
 import { useSearchParams } from '@solidjs/router';
@@ -51,6 +51,7 @@ function FilterForm(props: FilterProps & { onChange: () => void }) {
     props.onChange();
     setParams({
       text: next.text,
+      key: next.key,
       assignee: next.assignee,
       label: next.label,
       priority: next.priority,
@@ -65,6 +66,7 @@ function FilterForm(props: FilterProps & { onChange: () => void }) {
     const one = (name: string) => String(form.get(name) ?? '').trim() || undefined;
     const next: TaskFilters = {};
     if (one('text')) next.text = one('text');
+    if (one('key')) next.key = one('key');
     if (one('assignee')) next.assignee = one('assignee');
     if (one('label')) next.label = one('label');
     if (one('priority')) next.priority = one('priority');
@@ -75,12 +77,18 @@ function FilterForm(props: FilterProps & { onChange: () => void }) {
   const label = () => props.project.labels.find((l) => l.name.toLowerCase() === props.filters.label?.toLowerCase())?.name ?? '';
 
   return (
-    <form class="mt-2 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={submit}>
+    <form class="mt-2 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-6" onSubmit={submit}>
       <div>
         <label class="label" for="bf-text">
           Words in the title
         </label>
         <input class="field" id="bf-text" name="text" type="search" maxlength="200" value={props.filters.text ?? ''} />
+      </div>
+      <div>
+        <label class="label" for="bf-key">
+          Task key
+        </label>
+        <input class="field" id="bf-key" name="key" maxlength="200" autocomplete="off" value={props.filters.key ?? ''} />
       </div>
       <div>
         <label class="label" for="bf-assignee">
@@ -130,7 +138,7 @@ function FilterForm(props: FilterProps & { onChange: () => void }) {
           <option value="no">Not blocked</option>
         </select>
       </div>
-      <div class="flex gap-2 sm:col-span-2 lg:col-span-5">
+      <div class="flex gap-2 sm:col-span-2 lg:col-span-6">
         <button class="btn" type="submit">
           Apply filters
         </button>
