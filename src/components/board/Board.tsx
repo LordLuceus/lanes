@@ -317,24 +317,22 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
               dropAtEnd={drop()?.column === column.name && drop()?.before === null}
               onAdd={(title) => addTask(column.name, title)}
             >
-              <For each={column.tasks}>
+              {/* Keyed by id: when the server's answer replaces the optimistic list, each card keeps
+                  its element, and with it the keyboard focus. */}
+              <For each={column.tasks} keyed={(t) => t.id}>
                 {(task) => (
                   <TaskCard
-                    task={task}
+                    task={task()}
                     project={props.data.project}
                     columns={columns}
                     manager={manager()}
-                    selected={props.selected === task.id}
+                    selected={props.selected === task().id}
                     canWrite={canWrite()}
-                    dropBefore={drop()?.before === task.id}
+                    dropBefore={drop()?.before === task().id}
                     onMove={(col, place) => {
-                      // The reason dialog has to wait until the closing menu has put focus back on its button.
-                      if (col !== task.column && columns.find((c) => c.name === col)?.category === 'blocked') {
-                        setTimeout(() => move(task, col, place), 60);
-                        return;
-                      }
-                      move(task, col, place);
-                      focusCard(task.id);
+                      // Called once the card's menu has closed, so nothing takes focus back afterwards.
+                      move(task(), col, place);
+                      focusCard(task().id);
                     }}
                   />
                 )}

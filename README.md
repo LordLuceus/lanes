@@ -63,6 +63,7 @@ Tests use the database in `TEST_DATABASE_URL` (default `postgres://toralane@127.
 - **First time:** `pnpm exec playwright install chromium-headless-shell` downloads the browser.
 - **Database:** every run drops and recreates `toralane_e2e` (set `E2E_DATABASE_URL` to change it; the name must end in `_e2e`). No other database is touched.
 - **One test:** `pnpm exec playwright test task-panel -g "priority"` (after `pnpm build`; the tests run the build, not the source).
+- **Slow connection:** `E2E_SLOW=300 pnpm exec playwright test` delays every write by 300 ms. Answers that arrive after the page has already changed are where focus gets lost, and the dev machine is too fast to show it.
 - **When a test fails:** `e2e/.results/<test>/error-context.md` holds the page as a screen reader would see it at that moment, next to a trace for `pnpm exec playwright show-trace`.
 - **Writing one:** `e2e/world.ts` has the shared accounts (an admin, a writer, a reader, an agent), a `project` fixture that gives each test its own project, and `rest()` for arranging data or changing it "from elsewhere" while a page is open. Find things the way a user would: by role, label and text.
 

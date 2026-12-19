@@ -1,4 +1,4 @@
-import { ACCOUNTS, announcement, card, cardLink, cardsIn, column, expect, rest, test } from './world';
+import { ACCOUNTS, announcement, card, cardLink, cardsIn, column, expect, rest, slowWrites, test } from './world';
 
 test.describe('board', () => {
   test('is outlined by headings: project, columns, task titles', async ({ page, project }) => {
@@ -142,6 +142,40 @@ test.describe('board', () => {
     await expect(announcement(page)).toHaveText(`Moved ${a} to In Progress.`);
     expect(await cardsIn(page, 'In Progress')).toEqual([c, a]);
     await expect(cardLink(page, a)).toBeFocused();
+  });
+
+  // On a real connection the server's answer arrives after the card has already moved on screen.
+  // Focus has to survive the answer too, not only the move.
+  test('focus stays on a moved card when the server is slow to answer', async ({ page, project }) => {
+    const a = await project.task('A', { column: 'Todo' });
+    const b = await project.task('B', { column: 'Todo' });
+    await page.goto(`/p/${project.key}`);
+    await slowWrites(page);
+    const settled = async (said: string, id: string) => {
+      await expect(announcement(page)).toHaveText(said);
+      await page.waitForTimeout(400); // The board's fresh data lands just after the announcement.
+      await expect(cardLink(page, id)).toBeFocused();
+    };
+
+    await cardLink(page, a).focus();
+    await page.keyboard.press('Shift+ArrowDown');
+    await settled(`Reordered ${a} in Todo.`, a);
+    await page.keyboard.press('Shift+ArrowRight');
+    await settled(`Moved ${a} to In Progress.`, a);
+
+    await page.getByRole('button', { name: `Move ${b} to…` }).click();
+    await page.getByRole('menuitem', { name: 'In Progress' }).click();
+    await settled(`Moved ${b} to In Progress.`, b);
+    await page.getByRole('button', { name: `Move ${b} to…` }).click();
+    await page.getByRole('menuitem', { name: 'Top of column' }).click();
+    await settled(`Reordered ${b} in In Progress.`, b);
+
+    await page.getByRole('button', { name: `Move ${b} to…` }).click();
+    await page.getByRole('menuitem', { name: 'Blocked' }).click();
+    await page.getByLabel('Blocked reason').fill('Vendor');
+    await page.getByRole('button', { name: 'Move task' }).click();
+    await settled(`Moved ${b} to Blocked.`, b);
+    expect(await cardsIn(page, 'In Progress')).toEqual([a]);
   });
 
   test('dragging a card with the mouse moves it', async ({ page, project }) => {

@@ -80,6 +80,8 @@ export const test = base.extend<{ project: Project; cleanUp: void; noBrowserDial
   // The app asks its questions in its own dialogs (TL-8). A browser alert, confirm or prompt fails the test.
   noBrowserDialogs: [
     async ({ page }, use) => {
+      // E2E_SLOW=300 runs every test with writes delayed by that many milliseconds.
+      if (process.env.E2E_SLOW) await slowWrites(page, Number(process.env.E2E_SLOW));
       const seen: string[] = [];
       page.on('dialog', (dialog) => {
         // Leaving a page with unsaved text is the browser's own question (and a test's `goto` means "leave").
@@ -137,4 +139,15 @@ export async function answer(page: Page, question: string | RegExp, button: stri
   const dialog = page.getByRole('dialog', { name: question });
   await dialog.getByRole('button', { name: button, exact: true }).click();
   await expect(dialog).toBeHidden();
+}
+
+/**
+ * Makes every write take `ms` longer, as it does away from the dev machine. Answers that arrive
+ * after the page has already shown the change are where focus and drafts get lost.
+ */
+export async function slowWrites(page: Page, ms = 300) {
+  await page.route('**/*', async (route) => {
+    if (route.request().method() !== 'GET') await new Promise((done) => setTimeout(done, ms));
+    await route.continue();
+  });
 }

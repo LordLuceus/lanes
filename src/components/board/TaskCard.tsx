@@ -65,6 +65,20 @@ export function TaskCard(props: {
   };
   const above = () => neighbour(-1);
   const below = () => neighbour(1);
+  // A move chosen in the menu waits until the menu has closed and put focus back on its button.
+  // Moving at once would race it: the board's own focus (the moved card, or the "why is it blocked"
+  // dialog) could land first and then be taken away again.
+  let chosen: { column: string; place: Placement } | undefined;
+  const moveNow = () => {
+    const move = chosen;
+    chosen = undefined;
+    if (move) props.onMove(move.column, move.place);
+  };
+  const choose = (column: string, place: Placement) => {
+    chosen = { column, place };
+    // In case the menu never reports that it closed.
+    setTimeout(moveNow, 500);
+  };
   const assigneeIsAgent = () => props.project.members.some((m) => m.username === props.task.assignee && m.is_agent);
 
   // Register with the drag-and-drop manager once it exists (client only).
@@ -111,16 +125,12 @@ export function TaskCard(props: {
               <span aria-hidden="true">⇄</span>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
-              <DropdownMenu.Content class="menu">
+              <DropdownMenu.Content class="menu" onCloseAutoFocus={() => queueMicrotask(moveNow)}>
                 <DropdownMenu.Group>
                   <DropdownMenu.GroupLabel class="px-2 py-1 text-xs font-semibold text-muted">Move to…</DropdownMenu.GroupLabel>
                   <For each={props.columns}>
                     {(col) => (
-                      <DropdownMenu.Item
-                        class="menu-item"
-                        disabled={col.name === props.task.column}
-                        onSelect={() => props.onMove(col.name, {})}
-                      >
+                      <DropdownMenu.Item class="menu-item" disabled={col.name === props.task.column} onSelect={() => choose(col.name, {})}>
                         {/* The space is inside the string so the name reads "Todo current", not "Todocurrent". */}
                         {`${col.name} `}
                         <Show when={col.name === props.task.column}>
@@ -138,10 +148,10 @@ export function TaskCard(props: {
                 <Show when={above()}>
                   {(other) => (
                     <>
-                      <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { position: 'top' })}>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => choose(props.task.column, { position: 'top' })}>
                         Top of column
                       </DropdownMenu.Item>
-                      <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { before: other().id })}>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => choose(props.task.column, { before: other().id })}>
                         Up
                       </DropdownMenu.Item>
                     </>
@@ -150,10 +160,10 @@ export function TaskCard(props: {
                 <Show when={below()}>
                   {(other) => (
                     <>
-                      <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { after: other().id })}>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => choose(props.task.column, { after: other().id })}>
                         Down
                       </DropdownMenu.Item>
-                      <DropdownMenu.Item class="menu-item" onSelect={() => props.onMove(props.task.column, { position: 'bottom' })}>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => choose(props.task.column, { position: 'bottom' })}>
                         Bottom of column
                       </DropdownMenu.Item>
                     </>
