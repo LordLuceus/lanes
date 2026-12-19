@@ -42,11 +42,19 @@ function TaskForm(props: {
   const [editing, setEditing] = createSignal(false);
   // Opening and closing the editor removes the control that had focus, so move focus along with it:
   // into the text area, then back to the Edit button. Otherwise it falls to the page body.
+  let moveFocus = false;
   const editDescription = (on: boolean) => {
     if (on) setDescription(props.task.description);
+    moveFocus = true;
     setEditing(on);
-    requestAnimationFrame(() => document.getElementById(on ? 'tp-desc' : 'tp-desc-edit')?.focus());
   };
+  // In an effect, because the new control can appear late: after a save, the page first waits for
+  // the task to be fetched again.
+  createEffect(editing, (on) => {
+    if (!moveFocus) return;
+    moveFocus = false;
+    document.getElementById(on ? 'tp-desc' : 'tp-desc-edit')?.focus();
+  });
   const [blockedColumn, setBlockedColumn] = createSignal<string | null>(null);
   const [confirming, setConfirming] = createSignal(false);
   const [commentDraft, setCommentDraft] = createSignal('');

@@ -89,12 +89,13 @@ function Details(props: { project: ProjectDetail }) {
 function ColumnRow(props: { project: string; column: Column; position: number; count: number }) {
   const report = useReport();
   const id = () => `col-${props.position}`;
-  const save = (e: SubmitEvent) => {
+  const save = async (e: SubmitEvent) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget as HTMLFormElement);
     const wip = text(form, 'wip_limit');
     const name = text(form, 'name');
-    void report(
+    const position = Number(form.get('position'));
+    const saved = await report(
       manageProject({
         action: 'update_column',
         project: props.project,
@@ -102,10 +103,13 @@ function ColumnRow(props: { project: string; column: Column; position: number; c
         name,
         category: text(form, 'category'),
         wip_limit: wip === '' ? null : Number(wip),
-        position: Number(form.get('position')),
+        position,
       }),
       `Column ${name} saved.`,
     );
+    // Rows keep their place in the list and the columns move through them, so after a move this
+    // row shows another column. Follow the moved column to its new row.
+    if (saved && position !== props.position) document.getElementById(`col-${position}-save`)?.focus();
   };
   const remove = async () => {
     if (!confirm(`Delete the column "${props.column.name}"?`)) return;
@@ -158,7 +162,7 @@ function ColumnRow(props: { project: string; column: Column; position: number; c
               </For>
             </select>
           </div>
-          <button class="btn" type="submit">
+          <button class="btn" type="submit" id={`${id()}-save`}>
             Save
           </button>
           <button class="btn btn-danger" type="button" onClick={remove}>
