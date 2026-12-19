@@ -29,13 +29,21 @@ function TaskForm(props: {
   const canWrite = () => props.board.project.access !== 'read' && !props.task.archived;
   const assignable = () => props.board.project.members.filter((m) => m.access !== 'read');
 
-  // Drafts follow the server value until the user types.
-  const [title, setTitle] = createSignal(() => props.task.title);
-  const [description, setDescription] = createSignal(() => props.task.description);
+  // Drafts are the user's own text: saving another field, or a change made elsewhere, must not
+  // replace them. (A signal derived from the task would reset on every refresh of the task.)
+  const [titleDraft, setTitleDraft] = createSignal<string | null>(null);
+  const title = () => titleDraft() ?? props.task.title;
+  const saveTitle = async () => {
+    const next = title().trim();
+    // An emptied or unchanged title goes back to the saved one.
+    if (!next || next === props.task.title || (await save({ title: next }, 'title'))) setTitleDraft(null);
+  };
+  const [description, setDescription] = createSignal('');
   const [editing, setEditing] = createSignal(false);
   // Opening and closing the editor removes the control that had focus, so move focus along with it:
   // into the text area, then back to the Edit button. Otherwise it falls to the page body.
   const editDescription = (on: boolean) => {
+    if (on) setDescription(props.task.description);
     setEditing(on);
     requestAnimationFrame(() => document.getElementById(on ? 'tp-desc' : 'tp-desc-edit')?.focus());
   };
@@ -124,8 +132,8 @@ function TaskForm(props: {
           maxlength="200"
           disabled={!canWrite()}
           value={title()}
-          onInput={(e) => setTitle(e.currentTarget.value)}
-          onChange={() => title().trim() && title() !== props.task.title && save({ title: title() }, 'title')}
+          onInput={(e) => setTitleDraft(e.currentTarget.value)}
+          onChange={saveTitle}
         />
       </div>
 
@@ -282,14 +290,7 @@ function TaskForm(props: {
             onInput={(e) => setDescription(e.currentTarget.value)}
           />
           <div class="mt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              class="btn"
-              onClick={() => {
-                setDescription(props.task.description);
-                editDescription(false);
-              }}
-            >
+            <button type="button" class="btn" onClick={() => editDescription(false)}>
               Cancel
             </button>
             <button
