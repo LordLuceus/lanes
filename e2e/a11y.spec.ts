@@ -18,6 +18,10 @@ const pages: Record<string, (page: Page, project: Project, task: string) => Prom
     await page.goto(`/p/${project.key}?priority=urgent`);
     await expect(page.getByLabel('Words in the title')).toBeVisible();
   },
+  'list view': async (page, project) => {
+    await page.goto(`/p/${project.key}?view=list&sort=priority`);
+    await expect(page.getByRole('table')).toBeVisible();
+  },
   'project settings': (page, project) => page.goto(`/p/${project.key}/settings`),
   search: (page, project) => page.goto(`/search?project=${project.key}`),
   people: (page) => page.goto('/people'),

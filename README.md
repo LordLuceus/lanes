@@ -11,7 +11,7 @@ An agent-first Kanban board: people use the web UI, agents use the MCP server, a
 - **Service layer:** every operation is defined once (input schema, access, handler) and reused by all three adapters.
 - **MCP server** at `/mcp` (stateless Streamable HTTP, MCP 2026-07-28): `whoami`, `list_projects`, `get_project`, `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task`, `add_comment`, `archive_task`, `restore_task`, `manage_project`, `manage_access`.
 - **REST API** at `/api/v1`, mirroring the same operations.
-- **Web UI:** everything the MCP and REST surfaces can do. Sign-in and first-run setup, project list, board with drag-and-drop, a "Move to…" menu, keyboard moves and filters kept in the address, task panel, task search, project settings (details, columns, labels, archive), people (a searchable, filterable table of accounts, and a page per account for its role, project access, password and tokens) and your own tokens.
+- **Web UI:** everything the MCP and REST surfaces can do. Sign-in and first-run setup, project list, board with drag-and-drop, a "Move to…" menu, keyboard moves and filters kept in the address, the same tasks as a sortable list (`?view=list`), task panel, task search, project settings (details, columns, labels, archive), people (a searchable, filterable table of accounts, and a page per account for its role, project access, password and tokens) and your own tokens.
 
 Later phases add dependencies, subtasks, milestones, reviewers, the self-approval rule, notifications, `claim_task`, `next_tasks`, `get_updates`, live updates and activity (P2), then attachments, the Projects and Access areas, OAuth, rate limits and the audit log (P3).
 

@@ -1,15 +1,17 @@
 import { Dialog } from '@kobalte/core/dialog';
 import { Accessibility, DragDropManager, Droppable, PointerSensor, defaultPreset } from '@dnd-kit/dom';
-import { useSearchParams } from '@solidjs/router';
+import { useLocation, useSearchParams } from '@solidjs/router';
 import { For, Show, action, createEffect, createMemo, createOptimisticStore, createSignal, flush, onSettled, snapshot } from 'solid-js';
 
 import { moveTask, type Result } from '../../lib/api';
 import { activeFilters, matches, readFilters, type TaskFilters } from '../../lib/filters';
+import { readSort } from '../../lib/list';
 import { attempt, createTask } from '../../lib/mutations';
 import type { BoardColumn, BoardData, TaskSummary, TaskWriteResult } from '../../lib/types';
 import { useAnnounce } from '../announcer';
 import { FILTERS_ID, FilterBar, showing } from './FilterBar';
 import { TaskCard, type Placement } from './TaskCard';
+import { LIST_ADD_ID, TaskList } from './TaskList';
 
 export const CATEGORY_LABEL: Record<string, string> = {
   backlog: 'Backlog',
@@ -124,7 +126,8 @@ function Column(props: {
   );
 }
 
-export function Board(props: { data: BoardData; selected: string | undefined }) {
+/** A project's tasks as a board of columns or, with `view="list"`, as a table. Both share the filters, the moves and their announcements. */
+export function Board(props: { data: BoardData; selected: string | undefined; view: 'board' | 'list' }) {
   const announce = useAnnounce();
   const canWrite = () => props.data.project.access !== 'read';
 
@@ -136,7 +139,16 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
   // (the cards, the arrow keys, the Move menu's Up and Down) goes by `visible`; moves themselves
   // are made in `columns`, which holds every task.
   const [params] = useSearchParams();
+  const location = useLocation();
   const filters = createMemo(() => readFilters(params));
+  const sort = createMemo(() => readSort(params));
+  // The other view of the same tasks: the filters stay, an open task stays open.
+  const viewHref = (view: 'board' | 'list') => {
+    const query = new URLSearchParams(location.search);
+    for (const name of ['view', 'sort', 'dir']) query.delete(name);
+    if (view === 'list') query.set('view', 'list');
+    return `?${query}`;
+  };
   const filtering = () => activeFilters(filters()) > 0;
   const visible = createMemo(() => columns.map((c) => (filtering() ? { ...c, tasks: c.tasks.filter((t) => matches(t, filters())) } : c)));
   const count = (f: TaskFilters) => {
@@ -216,7 +228,7 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
 
   const addTask = async (column: string, title: string, blocked_reason?: string): Promise<boolean> => {
     if (!blocked_reason && columns.find((c) => c.name === column)?.category === 'blocked') {
-      afterReason = () => document.getElementById(addBoxId(column))?.focus();
+      afterReason = () => (document.getElementById(addBoxId(column)) ?? document.getElementById(LIST_ADD_ID))?.focus();
       return new Promise((done) => setReasonFor({ title, column, done }));
     }
     const res = await createTask({ project: props.data.project.key, title, column, blocked_reason });
@@ -339,50 +351,92 @@ export function Board(props: { data: BoardData; selected: string | undefined }) 
 
   return (
     <>
-      <p class="sr-only">
-        Use the arrow keys to move between cards. Hold Shift with an arrow key to move the focused card, or use its Move menu.
-      </p>
+      <ul class="flex gap-4 px-4 pt-2 text-sm">
+        <li>
+          <a
+            class={['hover:underline', props.view === 'board' ? 'font-semibold' : 'text-accent underline']}
+            href={viewHref('board')}
+            noscroll
+            aria-current={props.view === 'board' ? 'page' : undefined}
+            onClick={() => announce('Board view.')}
+          >
+            Board
+          </a>
+        </li>
+        <li>
+          <a
+            class={['hover:underline', props.view === 'list' ? 'font-semibold' : 'text-accent underline']}
+            href={viewHref('list')}
+            noscroll
+            aria-current={props.view === 'list' ? 'page' : undefined}
+            onClick={() => announce('List view.')}
+          >
+            List
+          </a>
+        </li>
+      </ul>
       <FilterBar project={props.data.project} filters={filters()} otherAssignees={otherAssignees()} count={count} />
       <Show when={filtering()}>
         <p class="px-4 pt-2 text-sm text-muted">{showing(count(filters()).shown, count(filters()).total, true)}</p>
       </Show>
-      <div class="relative flex min-h-0 flex-1 items-start gap-3 overflow-auto p-4" onKeyDown={onKeyDown}>
-        {/* Keyed by name: `visible` makes new column objects whenever the filters or the tasks change. */}
-        <For each={visible()} keyed={(c) => c.name}>
-          {(column) => (
-            <Column
-              column={column()}
-              total={columns.find((c) => c.name === column().name)?.tasks.length ?? 0}
-              filtering={filtering()}
-              manager={manager()}
-              canWrite={canWrite()}
-              dropAtEnd={drop()?.column === column().name && drop()?.before === null}
-              onAdd={(title) => addTask(column().name, title)}
-            >
-              {/* Keyed by id: when the server's answer replaces the optimistic list, each card keeps
+      <Show when={props.view === 'list'}>
+        <TaskList
+          project={props.data.project}
+          columns={visible()}
+          allColumns={columns}
+          sort={sort()}
+          filtering={filtering()}
+          selected={props.selected}
+          canWrite={canWrite()}
+          onMove={(task, col, place) => {
+            move(task, col, place);
+            focusCard(task.id);
+          }}
+          onAdd={addTask}
+        />
+      </Show>
+      <Show when={props.view === 'board'}>
+        <p class="sr-only">
+          Use the arrow keys to move between cards. Hold Shift with an arrow key to move the focused card, or use its Move menu.
+        </p>
+        <div class="relative flex min-h-0 flex-1 items-start gap-3 overflow-auto p-4" onKeyDown={onKeyDown}>
+          {/* Keyed by name: `visible` makes new column objects whenever the filters or the tasks change. */}
+          <For each={visible()} keyed={(c) => c.name}>
+            {(column) => (
+              <Column
+                column={column()}
+                total={columns.find((c) => c.name === column().name)?.tasks.length ?? 0}
+                filtering={filtering()}
+                manager={manager()}
+                canWrite={canWrite()}
+                dropAtEnd={drop()?.column === column().name && drop()?.before === null}
+                onAdd={(title) => addTask(column().name, title)}
+              >
+                {/* Keyed by id: when the server's answer replaces the optimistic list, each card keeps
                   its element, and with it the keyboard focus. */}
-              <For each={column().tasks} keyed={(t) => t.id}>
-                {(task) => (
-                  <TaskCard
-                    task={task()}
-                    project={props.data.project}
-                    columns={visible()}
-                    manager={manager()}
-                    selected={props.selected === task().id}
-                    canWrite={canWrite()}
-                    dropBefore={drop()?.before === task().id}
-                    onMove={(col, place) => {
-                      // Called once the card's menu has closed, so nothing takes focus back afterwards.
-                      move(task(), col, place);
-                      focusCard(task().id);
-                    }}
-                  />
-                )}
-              </For>
-            </Column>
-          )}
-        </For>
-      </div>
+                <For each={column().tasks} keyed={(t) => t.id}>
+                  {(task) => (
+                    <TaskCard
+                      task={task()}
+                      project={props.data.project}
+                      columns={visible()}
+                      manager={manager()}
+                      selected={props.selected === task().id}
+                      canWrite={canWrite()}
+                      dropBefore={drop()?.before === task().id}
+                      onMove={(col, place) => {
+                        // Called once the card's menu has closed, so nothing takes focus back afterwards.
+                        move(task(), col, place);
+                        focusCard(task().id);
+                      }}
+                    />
+                  )}
+                </For>
+              </Column>
+            )}
+          </For>
+        </div>
+      </Show>
 
       <Dialog open={reasonFor() !== null} onOpenChange={(open) => !open && cancelReason()}>
         <Dialog.Portal>

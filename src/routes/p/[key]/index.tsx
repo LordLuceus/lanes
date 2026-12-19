@@ -80,7 +80,7 @@ export default function ProjectBoard(props: RouteProps<'/p/:key'>) {
                 </a>
               </Show>
             </div>
-            <Board data={data()} selected={selected()} />
+            <Board data={data()} selected={selected()} view={search.view === 'list' ? 'list' : 'board'} />
           </main>
           <Show when={selected()}>{(id) => <TaskPanel id={id()} board={data()} onClose={close} />}</Show>
         </div>
