@@ -26,14 +26,21 @@ test.describe('people', () => {
   test('a new person can sign in with the password given', async ({ page, browser }) => {
     const username = `u${uniqueKey().toLowerCase()}`;
     await page.goto('/people');
-    await page.getByLabel('Username').fill(username);
-    await page.getByLabel('Display name').fill(`New ${username}`);
-    await page.getByLabel('Email (optional)').fill(`${username}@example.com`);
-    await page.getByLabel('Initial password (optional)').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    // New account is a button at the top of the page; the form is in a dialog.
+    const newAccount = page.getByRole('button', { name: 'New account' });
+    expect((await newAccount.boundingBox())!.y).toBeLessThan((await person(page, ACCOUNTS.admin.name).boundingBox())!.y);
+    await newAccount.click();
+    const form = page.getByRole('dialog', { name: 'New account' });
+    await expect(form.getByLabel('Username')).toBeFocused();
+    await form.getByLabel('Username').fill(username);
+    await form.getByLabel('Display name').fill(`New ${username}`);
+    await form.getByLabel('Email (optional)').fill(`${username}@example.com`);
+    await form.getByLabel('Initial password (optional)').fill(PASSWORD);
+    await form.getByRole('button', { name: 'Create account' }).click();
+    await expect(form).toBeHidden();
     await expect(announcement(page)).toHaveText(`Account New ${username} created.`);
+    await expect(newAccount).toBeFocused();
     await expect(person(page, `New ${username}`).getByText(`@${username} · member · ${username}@example.com`)).toBeVisible();
-    await expect(page.getByLabel('Username')).toHaveValue('');
 
     const their = await otherBrowser(browser);
     await signIn(their, `${username}@example.com`);
@@ -44,10 +51,13 @@ test.describe('people', () => {
   test('an agent account needs no email or password', async ({ page }) => {
     const username = `a${uniqueKey().toLowerCase()}`;
     await page.goto('/people');
-    await page.getByLabel('Username').fill(username);
-    await page.getByLabel('Display name').fill(`Agent ${username}`);
-    await page.getByLabel('This account is an agent').check();
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'New account' }).click();
+    const form = page.getByRole('dialog', { name: 'New account' });
+    await expect(form.getByLabel('Username')).toBeFocused();
+    await form.getByLabel('Username').fill(username);
+    await form.getByLabel('Display name').fill(`Agent ${username}`);
+    await form.getByLabel('This account is an agent').check();
+    await form.getByRole('button', { name: 'Create account' }).click();
     await expect(announcement(page)).toHaveText(`Account Agent ${username} created.`);
     await expect(person(page, `Agent ${username}`).getByText(`@${username} · member · agent`)).toBeVisible();
     // Nobody signs in as an agent, so there is no password to set.
@@ -56,12 +66,15 @@ test.describe('people', () => {
 
   test('a duplicate username is refused with the reason', async ({ page }) => {
     await page.goto('/people');
-    await page.getByLabel('Username').fill(ACCOUNTS.writer.username);
-    await page.getByLabel('Display name').fill('Second Wes');
-    await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(announcement(page).getByText('Error:')).toBeVisible();
-    // The form keeps what was typed.
-    await expect(page.getByLabel('Display name')).toHaveValue('Second Wes');
+    await page.getByRole('button', { name: 'New account' }).click();
+    const form = page.getByRole('dialog', { name: 'New account' });
+    await expect(form.getByLabel('Username')).toBeFocused();
+    await form.getByLabel('Username').fill(ACCOUNTS.writer.username);
+    await form.getByLabel('Display name').fill('Second Wes');
+    await form.getByRole('button', { name: 'Create account' }).click();
+    // The dialog stays open with the reason and what was typed.
+    await expect(form.getByRole('alert')).toHaveText('An account with that username or email already exists. Pick another.');
+    await expect(form.getByLabel('Display name')).toHaveValue('Second Wes');
   });
 
   test('project access is granted and removed, and decides what they see', async ({ page, project, browser }) => {

@@ -2,9 +2,10 @@ import { Title } from '@solidjs/meta';
 import { useNavigate, type RouteDefinition, type RouteProps } from '@solidjs/router';
 import { For, Show, createMemo } from 'solid-js';
 
-import { useReport } from '../../../components/announcer';
+import { useAnnounce, useReport } from '../../../components/announcer';
 import { useConfirm } from '../../../components/confirm';
 import { CATEGORY_LABEL } from '../../../components/board/Board';
+import { FormDialog } from '../../../components/FormDialog';
 import { getProject, getSession } from '../../../lib/api';
 import { manageProject } from '../../../lib/mutations';
 import { CATEGORIES, LABEL_COLOURS, type ProjectDetail } from '../../../lib/types';
@@ -182,43 +183,34 @@ function ColumnRow(props: { project: string; column: Column; position: number; c
 }
 
 function Columns(props: { project: ProjectDetail }) {
-  const report = useReport();
-  const add = async (e: SubmitEvent) => {
-    e.preventDefault();
-    const formEl = e.currentTarget as HTMLFormElement;
-    const form = new FormData(formEl);
+  const announce = useAnnounce();
+  const add = async (form: FormData) => {
     const wip = text(form, 'wip_limit');
     const name = text(form, 'name');
-    const ok = await report(
-      manageProject({
-        action: 'add_column',
-        project: props.project.key,
-        name,
-        category: text(form, 'category'),
-        ...(wip === '' ? {} : { wip_limit: Number(wip) }),
-      }),
-      `Column ${name} added at the end.`,
-    );
-    if (ok) formEl.reset();
+    const res = await manageProject({
+      action: 'add_column',
+      project: props.project.key,
+      name,
+      category: text(form, 'category'),
+      ...(wip === '' ? {} : { wip_limit: Number(wip) }),
+    });
+    if (!res.ok) return res.error.message;
+    announce(`Column ${name} added at the end.`);
+    return null;
   };
   return (
     <section class="mt-10">
-      <h2 id="ps-columns" tabindex="-1" class="text-lg font-semibold">
-        Columns
-      </h2>
-      <p class="mt-1 text-sm text-muted">
-        Position 1 is the leftmost column. A board always needs a Ready, an Active and a Done column, and only an empty column can be
-        deleted. Leave the WIP limit empty for no limit.
-      </p>
-      <ol class="mt-3 flex flex-col gap-5">
-        <For each={props.project.columns} keyed={false}>
-          {(column, i) => <ColumnRow project={props.project.key} column={column()} position={i + 1} count={props.project.columns.length} />}
-        </For>
-      </ol>
-      <form class="mt-6" onSubmit={add}>
-        <h3 class="font-semibold">New column</h3>
-        <div class="mt-2 flex flex-wrap items-end gap-2">
-          <div class="min-w-32 flex-1">
+      <div class="flex items-center justify-between gap-4">
+        <h2 id="ps-columns" tabindex="-1" class="text-lg font-semibold">
+          Columns
+        </h2>
+        <FormDialog
+          title="New column"
+          description="It is added at the end of the board. Change its position afterwards."
+          submit="Add column"
+          onSubmit={add}
+        >
+          <div>
             <label class="label" for="new-col-name">
               Name
             </label>
@@ -230,17 +222,23 @@ function Columns(props: { project: ProjectDetail }) {
             </label>
             <CategorySelect id="new-col-category" value="active" />
           </div>
-          <div class="w-24">
+          <div>
             <label class="label" for="new-col-wip">
-              WIP limit
+              WIP limit (optional)
             </label>
             <input class="field" id="new-col-wip" name="wip_limit" type="number" min="1" max="999" />
           </div>
-          <button class="btn btn-primary" type="submit">
-            Add column
-          </button>
-        </div>
-      </form>
+        </FormDialog>
+      </div>
+      <p class="mt-1 text-sm text-muted">
+        Position 1 is the leftmost column. A board always needs a Ready, an Active and a Done column, and only an empty column can be
+        deleted. Leave the WIP limit empty for no limit.
+      </p>
+      <ol class="mt-3 flex flex-col gap-5">
+        <For each={props.project.columns} keyed={false}>
+          {(column, i) => <ColumnRow project={props.project.key} column={column()} position={i + 1} count={props.project.columns.length} />}
+        </For>
+      </ol>
     </section>
   );
 }
@@ -308,37 +306,22 @@ function LabelRow(props: { project: string; label: Label }) {
 }
 
 function Labels(props: { project: ProjectDetail }) {
-  const report = useReport();
-  const add = async (e: SubmitEvent) => {
-    e.preventDefault();
-    const formEl = e.currentTarget as HTMLFormElement;
-    const form = new FormData(formEl);
+  const announce = useAnnounce();
+  const add = async (form: FormData) => {
     const name = text(form, 'name');
-    if (
-      await report(
-        manageProject({ action: 'add_label', project: props.project.key, name, colour: text(form, 'colour') }),
-        `Label ${name} added.`,
-      )
-    ) {
-      formEl.reset();
-    }
+    const res = await manageProject({ action: 'add_label', project: props.project.key, name, colour: text(form, 'colour') });
+    if (!res.ok) return res.error.message;
+    announce(`Label ${name} added.`);
+    return null;
   };
   return (
     <section class="mt-10">
-      <h2 id="ps-labels" tabindex="-1" class="text-lg font-semibold">
-        Labels
-      </h2>
-      <Show when={props.project.labels.length} fallback={<p class="mt-3 text-sm text-muted">This project has no labels yet.</p>}>
-        <ul class="mt-3 flex flex-col gap-5">
-          <For each={props.project.labels} keyed={false}>
-            {(label) => <LabelRow project={props.project.key} label={label()} />}
-          </For>
-        </ul>
-      </Show>
-      <form class="mt-6" onSubmit={add}>
-        <h3 class="font-semibold">New label</h3>
-        <div class="mt-2 flex flex-wrap items-end gap-2">
-          <div class="min-w-32 flex-1">
+      <div class="flex items-center justify-between gap-4">
+        <h2 id="ps-labels" tabindex="-1" class="text-lg font-semibold">
+          Labels
+        </h2>
+        <FormDialog title="New label" submit="Add label" onSubmit={add}>
+          <div>
             <label class="label" for="new-label-name">
               Name
             </label>
@@ -350,11 +333,15 @@ function Labels(props: { project: ProjectDetail }) {
             </label>
             <ColourSelect id="new-label-colour" value="grey" />
           </div>
-          <button class="btn btn-primary" type="submit">
-            Add label
-          </button>
-        </div>
-      </form>
+        </FormDialog>
+      </div>
+      <Show when={props.project.labels.length} fallback={<p class="mt-3 text-sm text-muted">This project has no labels yet.</p>}>
+        <ul class="mt-3 flex flex-col gap-5">
+          <For each={props.project.labels} keyed={false}>
+            {(label) => <LabelRow project={props.project.key} label={label()} />}
+          </For>
+        </ul>
+      </Show>
     </section>
   );
 }

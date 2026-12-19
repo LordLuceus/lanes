@@ -22,6 +22,8 @@ test.describe('projects', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'New project' }).click();
     const dialog = page.getByRole('dialog', { name: 'New project' });
+    // The dialog puts focus in its first field a moment after opening: typing starts there.
+    await expect(dialog.getByLabel('Key')).toBeFocused();
     await dialog.getByLabel('Key').fill(key.toLowerCase());
     await dialog.getByLabel('Name').fill(`Made in the browser ${key}`);
     await dialog.getByLabel('Description (optional)').fill('About **this**');
@@ -38,6 +40,8 @@ test.describe('projects', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'New project' }).click();
     const dialog = page.getByRole('dialog', { name: 'New project' });
+    // The dialog puts focus in its first field a moment after opening: typing starts there.
+    await expect(dialog.getByLabel('Key')).toBeFocused();
     await dialog.getByLabel('Key').fill(project.key);
     await dialog.getByLabel('Name').fill('Twin');
     await dialog.getByRole('button', { name: 'Create project' }).click();

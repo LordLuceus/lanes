@@ -3,8 +3,9 @@ import type { RouteDefinition } from '@solidjs/router';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 
 import { Tokens } from '../components/Tokens';
-import { useReport } from '../components/announcer';
+import { useAnnounce, useReport } from '../components/announcer';
 import { useConfirm } from '../components/confirm';
+import { FormDialog } from '../components/FormDialog';
 import { getAccounts, getProjects, getSession } from '../lib/api';
 import { manageAccess } from '../lib/mutations';
 import { ROLES, type AccountRow, type ProjectList } from '../lib/types';
@@ -190,74 +191,64 @@ function Account(props: { account: AccountRow; projects: Project[]; isSelf: bool
 }
 
 function NewAccount() {
-  const report = useReport();
-  const submit = async (e: SubmitEvent) => {
-    e.preventDefault();
-    const formEl = e.currentTarget as HTMLFormElement;
-    const form = new FormData(formEl);
+  const announce = useAnnounce();
+  const submit = async (form: FormData) => {
     const name = text(form, 'name');
-    const ok = await report(
-      manageAccess({
-        action: 'create_account',
-        username: text(form, 'username'),
-        name,
-        role: text(form, 'role'),
-        is_agent: form.get('is_agent') === 'on',
-        ...(text(form, 'email') ? { email: text(form, 'email') } : {}),
-        ...(form.get('password') ? { password: String(form.get('password')) } : {}),
-      }),
-      `Account ${name} created.`,
-    );
-    if (ok) formEl.reset();
+    const res = await manageAccess({
+      action: 'create_account',
+      username: text(form, 'username'),
+      name,
+      role: text(form, 'role'),
+      is_agent: form.get('is_agent') === 'on',
+      ...(text(form, 'email') ? { email: text(form, 'email') } : {}),
+      ...(form.get('password') ? { password: String(form.get('password')) } : {}),
+    });
+    if (!res.ok) return res.error.message;
+    announce(`Account ${name} created.`);
+    return null;
   };
   return (
-    <section class="mt-10">
-      <h2 class="text-lg font-semibold">New account</h2>
-      <p class="mt-1 text-sm text-muted">
-        A person needs an email and a password to sign in. An agent needs neither: create the account, then create a token for it.
-      </p>
-      <form class="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={submit}>
-        <div>
-          <label class="label" for="na-username">
-            Username
-          </label>
-          <input class="field" id="na-username" name="username" required maxlength="40" autocomplete="off" />
-        </div>
-        <div>
-          <label class="label" for="na-name">
-            Display name
-          </label>
-          <input class="field" id="na-name" name="name" required maxlength="80" autocomplete="off" />
-        </div>
-        <div>
-          <label class="label" for="na-email">
-            Email (optional)
-          </label>
-          <input class="field" id="na-email" name="email" type="email" autocomplete="off" />
-        </div>
-        <div>
-          <label class="label" for="na-password">
-            Initial password (optional)
-          </label>
-          <input class="field" id="na-password" name="password" type="password" minlength="8" autocomplete="new-password" />
-        </div>
-        <div>
-          <label class="label" for="na-role">
-            Role
-          </label>
-          <RoleSelect id="na-role" value="member" />
-        </div>
-        <label class="flex items-center gap-2 self-end pb-2 text-sm">
-          <input type="checkbox" name="is_agent" />
-          This account is an agent
+    <FormDialog
+      title="New account"
+      description="A person needs an email and a password to sign in. An agent needs neither: create the account, then create a token for it."
+      submit="Create account"
+      onSubmit={submit}
+    >
+      <div>
+        <label class="label" for="na-username">
+          Username
         </label>
-        <div class="sm:col-span-2">
-          <button class="btn btn-primary" type="submit">
-            Create account
-          </button>
-        </div>
-      </form>
-    </section>
+        <input class="field" id="na-username" name="username" required maxlength="40" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="na-name">
+          Display name
+        </label>
+        <input class="field" id="na-name" name="name" required maxlength="80" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="na-email">
+          Email (optional)
+        </label>
+        <input class="field" id="na-email" name="email" type="email" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="na-password">
+          Initial password (optional)
+        </label>
+        <input class="field" id="na-password" name="password" type="password" minlength="8" autocomplete="new-password" />
+      </div>
+      <div>
+        <label class="label" for="na-role">
+          Role
+        </label>
+        <RoleSelect id="na-role" value="member" />
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="is_agent" />
+        This account is an agent
+      </label>
+    </FormDialog>
   );
 }
 
@@ -282,14 +273,16 @@ export default function People() {
         fallback={<p class="mt-4 text-muted">Only admins can manage accounts, roles and project access. Ask an admin.</p>}
       >
         <section class="mt-6">
-          <h2 class="text-lg font-semibold">Accounts</h2>
+          <div class="flex items-center justify-between gap-4">
+            <h2 class="text-lg font-semibold">Accounts</h2>
+            <NewAccount />
+          </div>
           <ul class="mt-3 flex flex-col gap-4">
             <For each={accounts()} keyed={(a) => a.username}>
               {(a) => <Account account={a()} projects={projects()} isSelf={a().username === session().me?.username} />}
             </For>
           </ul>
         </section>
-        <NewAccount />
       </Show>
     </main>
   );

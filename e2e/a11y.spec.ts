@@ -79,6 +79,18 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await violations(page)).toEqual([]);
 
       await page.goto(`/p/${project.key}/settings`);
+      for (const name of ['New column', 'New label']) {
+        await page.getByRole('button', { name }).click();
+        await expect(page.getByRole('dialog', { name })).toBeVisible();
+        expect(await violations(page)).toEqual([]);
+        await page.keyboard.press('Escape');
+      }
+      await page.goto('/people');
+      await page.getByRole('button', { name: 'New account' }).click();
+      await expect(page.getByRole('dialog', { name: 'New account' })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+
+      await page.goto(`/p/${project.key}/settings`);
       await page.getByRole('button', { name: 'Archive project' }).click();
       await expect(page.getByRole('dialog', { name: `Archive ${project.name}?` })).toBeVisible();
       expect(await violations(page)).toEqual([]);
