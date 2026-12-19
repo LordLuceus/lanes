@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { requireRole, roleAccess, type ProjectAccess } from '../access';
 import type { Account } from '../db/types.gen';
 import { ToralaneError } from '../errors';
-import { nameInput, projectKeyInput, usernameInput } from '../shared';
+import { decodeCursor, encodeCursor, nameInput, pageInput, projectKeyInput, usernameInput } from '../shared';
 import { READ, ROLES, defineOperation, type AccountInfo, type Caller, type ClientInfo, type Ctx, type Deps, type Role } from '../types';
 
 export function toAccountInfo(row: Selectable<Account>): AccountInfo {
@@ -80,8 +80,37 @@ const actions = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reactivate_account'), username: usernameInput }),
   z.object({ action: z.literal('set_grant'), username: usernameInput, project: projectKeyInput, level: z.enum(['read', 'write', 'none']) }),
   z.object({ action: z.literal('set_password'), username: usernameInput, password }),
-  z.object({ action: z.literal('list_accounts') }),
+  z.object({
+    action: z.literal('list_accounts'),
+    text: z.string().trim().max(200).optional(),
+    role: z.enum(ROLES).optional(),
+    is_agent: z.boolean().optional(),
+    active: z.boolean().optional(),
+    ...pageInput,
+  }),
+  z.object({ action: z.literal('get_account'), username: usernameInput }),
 ]);
+
+const isOffset = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/** Members only: admins and managers reach every project by role. */
+async function grantsOf(ctx: Ctx, rows: Selectable<Account>[]) {
+  const members = rows.filter((r) => r.role === 'member').map((r) => r.id);
+  const grants = members.length
+    ? await ctx.db
+        .selectFrom('project_grant as g')
+        .innerJoin('project as p', 'p.id', 'g.project_id')
+        .select(['g.account_id', 'p.key as project', 'g.level'])
+        .where('p.archived_at', 'is', null)
+        .where('g.account_id', 'in', members)
+        .orderBy('p.key')
+        .execute()
+    : [];
+  return (row: Selectable<Account>) => ({
+    ...publicAccount(toAccountInfo(row)),
+    grants: grants.filter((g) => g.account_id === row.id).map((g) => ({ project: g.project, level: g.level as 'read' | 'write' })),
+  });
+}
 
 async function findAccount(ctx: Ctx, username: string) {
   const row = await ctx.db.selectFrom('account').selectAll().where('username', '=', username).executeTakeFirst();
@@ -178,7 +207,8 @@ export const manageAccess = defineOperation({
     'create_account (username, name, email, password, role, is_agent), set_role (username, role), ' +
     'deactivate_account (username), reactivate_account (username), ' +
     'set_password (username, password: replaces the password of a person who has an email and signs out their browser sessions; their tokens keep working), ' +
-    'set_grant (username, project, level: read, write or none), list_accounts (every account with its grants).',
+    'set_grant (username, project, level: read, write or none), list_accounts (accounts with their grants, a page at a time in username order; narrow with text, role, is_agent and active; `total` counts every match), ' +
+    'get_account (username: one account with its grants).',
   access: 'admin',
   hints: { readOnly: false, destructive: true, idempotent: false },
   mcp: true,
@@ -194,7 +224,14 @@ export const manageAccess = defineOperation({
         'create_account: initial password for a person; omit for token-only agent accounts. set_password: the new password, at least 8 characters',
       ),
     role: z.enum(ROLES).optional(),
-    is_agent: z.boolean().optional().describe('create_account: show the agent badge'),
+    is_agent: z
+      .boolean()
+      .optional()
+      .describe('create_account: show the agent badge. list_accounts: only agents (true) or only people (false)'),
+    text: z.string().optional().describe('list_accounts: words to find in the username, name or email'),
+    active: z.boolean().optional().describe('list_accounts: only active (true) or only deactivated (false) accounts'),
+    limit: z.number().optional().describe('list_accounts: page size, 1-100 (default 25)'),
+    cursor: z.string().optional().describe('list_accounts: next_cursor or previous_cursor from another page'),
     project: projectKeyInput.optional().describe('set_grant: project key'),
     level: z.enum(['read', 'write', 'none']).optional().describe('set_grant: "none" removes the grant'),
   }),
@@ -203,23 +240,30 @@ export const manageAccess = defineOperation({
     const input = actions.parse(raw);
     switch (input.action) {
       case 'list_accounts': {
-        const rows = await ctx.db.selectFrom('account').selectAll().orderBy('username').execute();
-        const grants = await ctx.db
-          .selectFrom('project_grant as g')
-          .innerJoin('project as p', 'p.id', 'g.project_id')
-          .select(['g.account_id', 'p.key as project', 'g.level'])
-          .where('p.archived_at', 'is', null)
-          .orderBy('p.key')
-          .execute();
+        const offset = input.cursor ? decodeCursor(input.cursor, isOffset) : 0;
+        let q = ctx.db.selectFrom('account');
+        if (input.text) {
+          // The text is matched as it is: % and _ are not wildcards.
+          const pattern = `%${input.text.replace(/[\\%_]/g, '\\$&')}%`;
+          q = q.where((eb) => eb.or([eb('username', 'ilike', pattern), eb('name', 'ilike', pattern), eb('email', 'ilike', pattern)]));
+        }
+        if (input.role) q = q.where('role', '=', input.role);
+        if (input.is_agent !== undefined) q = q.where('is_agent', '=', input.is_agent);
+        if (input.active !== undefined) q = q.where('active', '=', input.active);
+        const { total } = await q.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow();
+        const rows = await q.selectAll().orderBy('username').limit(input.limit).offset(offset).execute();
+        const withGrants = await grantsOf(ctx, rows);
         return {
-          accounts: rows.map((r) => ({
-            ...publicAccount(toAccountInfo(r)),
-            // Members only: admins and managers reach every project by role.
-            grants: grants
-              .filter((g) => g.account_id === r.id && r.role === 'member')
-              .map((g) => ({ project: g.project, level: g.level as 'read' | 'write' })),
-          })),
+          accounts: rows.map(withGrants),
+          total: Number(total),
+          offset,
+          next_cursor: offset + rows.length < Number(total) ? encodeCursor(offset + input.limit) : null,
+          previous_cursor: offset > 0 ? encodeCursor(Math.max(0, offset - input.limit)) : null,
         };
+      }
+      case 'get_account': {
+        const row = await findAccount(ctx, input.username);
+        return { account: (await grantsOf(ctx, [row]))(row) };
       }
       case 'create_account':
         return { account: publicAccount(await insertAccount(ctx.db, ctx.deps, input)) };

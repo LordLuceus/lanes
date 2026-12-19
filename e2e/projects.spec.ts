@@ -1,4 +1,4 @@
-import { ACCOUNTS, announcement, answer, expect, makeProject, test, uniqueKey } from './world';
+import { ACCOUNTS, announcement, answer, expect, makeProject, rest, slowWrites, test, uniqueKey } from './world';
 
 test.describe('projects', () => {
   test('the list is outlined by headings and says your access', async ({ page, project }) => {
@@ -62,6 +62,18 @@ test.describe('projects', () => {
     await expect(announcement(page)).toHaveText(`Project ${project.name} restored.`);
     await expect(page.getByRole('heading', { level: 2, name: project.name })).toBeVisible();
     // The row is gone, so focus moves to a heading instead of being lost.
+    await expect(page.getByRole('button', { name: `Restore ${project.name}` })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toMatch(/^H[12]$/);
+  });
+
+  test('focus still lands on a heading when the restored row leaves late', async ({ page }) => {
+    const project = await makeProject();
+    await rest('DELETE', `/projects/${project.key}`);
+    await page.goto('/');
+    await slowWrites(page, 400);
+    await page.getByRole('button', { name: `Restore ${project.name}` }).click();
+    await expect(page.getByRole('button', { name: `Restore ${project.name}` })).toHaveCount(0);
+    await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.activeElement?.tagName)).toMatch(/^H[12]$/);
   });
 

@@ -19,6 +19,82 @@ describe('accounts and roles', () => {
     expect(grants.ada).toEqual([]);
   });
 
+  describe('listing accounts', () => {
+    const list = (input: Record<string, unknown> = {}) => w.run(w.admin, 'manage_access', { action: 'list_accounts', ...input });
+    const names = (r: { accounts: { username: string }[] }) => r.accounts.map((a) => a.username);
+
+    it('returns a page at a time, in username order, with the total and cursors both ways', async () => {
+      const first = await list({ limit: 2 });
+      expect(names(first)).toEqual(['ada', 'maya']);
+      expect(first).toMatchObject({ total: 5, offset: 0, previous_cursor: null });
+      const second = await list({ limit: 2, cursor: first.next_cursor });
+      expect(names(second)).toEqual(['otto', 'rita']);
+      expect(second).toMatchObject({ total: 5, offset: 2 });
+      const third = await list({ limit: 2, cursor: second.next_cursor });
+      expect(names(third)).toEqual(['wes']);
+      expect(third).toMatchObject({ total: 5, offset: 4, next_cursor: null });
+      // And back again.
+      expect(names(await list({ limit: 2, cursor: third.previous_cursor }))).toEqual(['otto', 'rita']);
+      expect(names(await list({ limit: 2, cursor: second.previous_cursor }))).toEqual(['ada', 'maya']);
+    });
+
+    it('defaults to 25 accounts a page', async () => {
+      for (let i = 0; i < 30; i++) {
+        await w.run(w.admin, 'manage_access', {
+          action: 'create_account',
+          username: `bot-${String(i).padStart(2, '0')}`,
+          name: `Bot ${i}`,
+          is_agent: true,
+        });
+      }
+      const page = await list();
+      expect(page.accounts).toHaveLength(25);
+      expect(page.total).toBe(35);
+      expect(page.next_cursor).toEqual(expect.any(String));
+    });
+
+    it('finds text in the username, name or email, whatever its case', async () => {
+      await w.run(w.admin, 'manage_access', { action: 'create_account', username: 'zed', name: 'Zed Zebra', email: 'Stripes@Example.com' });
+      expect(names(await list({ text: 'ZEB' }))).toEqual(['zed']);
+      expect(names(await list({ text: 'stripes@' }))).toEqual(['zed']);
+      expect(names(await list({ text: 'we' }))).toEqual(['wes']);
+      expect(await list({ text: 'nobody' })).toMatchObject({ accounts: [], total: 0, next_cursor: null });
+      // The wildcard characters of SQL are plain text here.
+      expect(names(await list({ text: '%' }))).toEqual([]);
+      expect(names(await list({ text: '_' }))).toEqual([]);
+    });
+
+    it('filters by role, by people or agents, and by active or deactivated, in any combination', async () => {
+      await w.run(w.admin, 'manage_access', { action: 'create_account', username: 'bot', name: 'Bot', is_agent: true });
+      await w.run(w.admin, 'manage_access', { action: 'deactivate_account', username: 'otto' });
+      expect(names(await list({ role: 'manager' }))).toEqual(['maya']);
+      expect(names(await list({ is_agent: true }))).toEqual(['bot']);
+      expect(names(await list({ is_agent: false }))).toEqual(['ada', 'maya', 'otto', 'rita', 'wes']);
+      expect(names(await list({ active: false }))).toEqual(['otto']);
+      expect(names(await list({ active: true, role: 'member', is_agent: false }))).toEqual(['rita', 'wes']);
+      expect(await list({ active: true, role: 'member', limit: 1 })).toMatchObject({ total: 3 });
+    });
+
+    it('rejects a cursor it did not issue', async () => {
+      await expectError(list({ cursor: 'bogus' }), 'validation_failed', /cursor/);
+    });
+  });
+
+  it('returns one account with its grants', async () => {
+    const { account } = await w.run(w.admin, 'manage_access', { action: 'get_account', username: 'wes' });
+    expect(account).toEqual({
+      username: 'wes',
+      name: 'wes',
+      email: null,
+      role: 'member',
+      is_agent: false,
+      active: true,
+      grants: [{ project: 'WEB', level: 'write' }],
+    });
+    await expectError(w.run(w.admin, 'manage_access', { action: 'get_account', username: 'nobody' }), 'not_found');
+    await expectError(w.run(w.manager, 'manage_access', { action: 'get_account', username: 'wes' }), 'permission_denied');
+  });
+
   it('bootstrapAdmin only works on an empty instance', async () => {
     await expect(w.toralane.bootstrapAdmin({ username: 'eve', name: 'Eve' })).rejects.toMatchObject({
       code: 'permission_denied',

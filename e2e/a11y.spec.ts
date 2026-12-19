@@ -17,6 +17,7 @@ const pages: Record<string, (page: Page, project: Project, task: string) => Prom
   'project settings': (page, project) => page.goto(`/p/${project.key}/settings`),
   search: (page, project) => page.goto(`/search?project=${project.key}`),
   people: (page) => page.goto('/people'),
+  'an account': (page) => page.goto('/people/wes'),
   account: (page) => page.goto('/account'),
   'page not found': (page) => page.goto('/nowhere'),
 };

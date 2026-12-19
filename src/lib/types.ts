@@ -20,6 +20,19 @@ export interface AccountRow {
 }
 export interface AccountList {
   accounts: AccountRow[];
+  /** Every account that matches the filters, not only this page. */
+  total: number;
+  /** How many matching accounts come before this page. */
+  offset: number;
+  next_cursor: string | null;
+  previous_cursor: string | null;
+}
+export interface AccountFilters {
+  text?: string;
+  role?: string;
+  is_agent?: boolean;
+  active?: boolean;
+  cursor?: string;
 }
 export interface SearchFilters {
   text?: string;

@@ -7,7 +7,9 @@ import { getRequestEvent, redirect } from '@solidjs/web';
 import { ToralaneError } from '../core/errors';
 import { toralane, sessionCaller } from '../server/runtime';
 import type {
+  AccountFilters,
   AccountList,
+  AccountRow,
   BoardData,
   ProjectDetail,
   ProjectList,
@@ -92,10 +94,15 @@ export const getProject = query(async (project: string) => {
   return call<ProjectDetail>('get_project', { project });
 }, 'project');
 
-export const getAccounts = query(async () => {
+export const getAccounts = query(async (filters: AccountFilters) => {
   'use server';
-  return call<AccountList>('manage_access', { action: 'list_accounts' });
+  return call<AccountList>('manage_access', { ...filters, action: 'list_accounts' });
 }, 'accounts');
+
+export const getAccount = query(async (username: string) => {
+  'use server';
+  return call<{ account: AccountRow }>('manage_access', { action: 'get_account', username });
+}, 'account');
 
 export const searchTasks = query(async (filters: SearchFilters) => {
   'use server';

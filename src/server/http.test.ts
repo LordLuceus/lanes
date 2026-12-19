@@ -187,6 +187,14 @@ describe('REST API', () => {
   it('manages accounts, grants and tokens', async () => {
     expect((await api('admin', 'POST', '/accounts', { username: 'bot', name: 'Bot', is_agent: true })).status).toBe(201);
     expect((await api('admin', 'GET', '/accounts')).body.accounts.map((a: any) => a.username)).toContain('bot');
+    const agents = await api('admin', 'GET', '/accounts?is_agent=true&active=true&role=member&text=BO&limit=1');
+    expect(agents.body).toMatchObject({ accounts: [{ username: 'bot' }], total: 1, offset: 0, next_cursor: null, previous_cursor: null });
+    const firstPage = await api('admin', 'GET', '/accounts?limit=2');
+    const secondPage = await api('admin', 'GET', `/accounts?limit=2&cursor=${firstPage.body.next_cursor}`);
+    expect(secondPage.body.offset).toBe(2);
+    expect((await api('admin', 'GET', '/accounts/bot')).body.account).toMatchObject({ username: 'bot', grants: [] });
+    expect((await api('admin', 'GET', '/accounts/nobody')).status).toBe(404);
+    expect((await api('manager', 'GET', '/accounts/bot')).status).toBe(403);
     expect((await api('admin', 'PUT', '/accounts/bot/grants/WEB', { level: 'write' })).body).toMatchObject({ access: 'write' });
     expect((await api('admin', 'PATCH', '/accounts/bot', { role: 'manager' })).body.account.role).toBe('manager');
     expect((await api('admin', 'PATCH', '/accounts/bot', { active: false })).body.account.active).toBe(false);

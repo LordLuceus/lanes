@@ -4,7 +4,7 @@ test.describe('signing in', () => {
   // These start signed out.
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  for (const path of ['/', '/search', '/people', '/account', '/p/ANY']) {
+  for (const path of ['/', '/search', '/people', '/people/ada', '/account', '/p/ANY']) {
     test(`${path} sends a signed-out visitor to the sign-in page`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login$/);

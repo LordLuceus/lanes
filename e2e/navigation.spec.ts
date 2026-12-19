@@ -15,14 +15,17 @@ test.describe('moving between pages', () => {
     });
   }
 
-  test('Search and People list a project made elsewhere while on Projects', async ({ page }) => {
+  test("Search and an account's page list a project made elsewhere while on Projects", async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
     const made = await makeProject();
     await nav(page, 'Search').click();
     await expect(page.getByLabel('Project').getByRole('option', { name: made.name })).toBeAttached();
     await nav(page, 'People').click();
-    await expect(page.getByLabel(`${made.name} (${made.key})`).first()).toBeAttached();
+    await page.getByLabel('Name, username or email').fill(ACCOUNTS.writer.email);
+    await page.getByRole('button', { name: 'Search' }).click();
+    await page.getByRole('link', { name: ACCOUNTS.writer.name }).click();
+    await expect(page.getByLabel(`${made.name} (${made.key})`)).toBeAttached();
   });
 
   test('going Back to a board shows changes made meanwhile', async ({ page, project }) => {
