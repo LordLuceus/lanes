@@ -6,10 +6,9 @@ import { getTask } from '../../lib/api';
 import { addComment, archiveTask, moveTask, restoreTask, updateTask } from '../../lib/mutations';
 import { PRIORITIES, type BoardData, type TaskDetail } from '../../lib/types';
 import { useAnnounce } from '../announcer';
+import { LocalTime } from '../LocalTime';
 import { Markdown } from '../Markdown';
 import { PRIORITY_LABEL } from './TaskCard';
-
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** What would be lost by leaving the task now. */
 interface Unsaved {
@@ -321,7 +320,7 @@ function TaskForm(props: {
                 <p class="mb-1 text-xs text-muted">
                   <strong class="text-ink">@{c().author}</strong>
                   {' · '}
-                  <time datetime={c().created_at}>{when(c().created_at)}</time>
+                  <LocalTime iso={c().created_at} />
                 </p>
                 <Markdown text={c().body} />
               </li>
@@ -351,8 +350,7 @@ function TaskForm(props: {
 
       <footer class="flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
         <span>
-          Created by @{props.task.created_by} · updated <time datetime={props.task.updated_at}>{when(props.task.updated_at)}</time> · v
-          {props.task.version}
+          Created by @{props.task.created_by} · updated <LocalTime iso={props.task.updated_at} /> · v{props.task.version}
         </span>
         <Show when={canWrite()}>
           <Dialog open={confirming()} onOpenChange={setConfirming}>

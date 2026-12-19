@@ -6,6 +6,7 @@ test.describe('search', () => {
       column: 'Todo',
       priority: 'high',
       assignee: ACCOUNTS.writer.username,
+      due_date: '2026-12-20',
     });
     await project.task(`Giraffe ${project.key}`, { column: 'Todo' });
     await page.goto('/search');
@@ -13,7 +14,7 @@ test.describe('search', () => {
     await page.getByRole('button', { name: 'Search' }).click();
     await expect(page.getByText('1 task, most recently updated first.')).toBeVisible();
     await expect(page.getByRole('heading', { level: 3 })).toHaveText([`Zebra crossing ${project.key}`]);
-    await expect(page.getByText(`${id} · Todo · High priority · assigned to wes`)).toBeVisible();
+    await expect(page.getByText(`${id} · Todo · High priority · assigned to wes · due Sunday, 20 December 2026`)).toBeVisible();
 
     await page.getByRole('link', { name: `Zebra crossing ${project.key}` }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${project.key}\\?task=${id}$`));

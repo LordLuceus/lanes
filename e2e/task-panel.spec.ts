@@ -56,7 +56,7 @@ test.describe('task panel', () => {
     await panel(page).getByRole('checkbox', { name: 'Bug' }).check();
     await expect(announcement(page)).toHaveText(`${id}: labels saved.`);
 
-    await expect(card(page, id).getByRole('listitem')).toHaveText([/Urgent/, 'Bug', 'Due 2027-02-03', /Assigned to wes/]);
+    await expect(card(page, id).getByRole('listitem')).toHaveText([/Urgent/, 'Bug', /Due Wed, 3 Feb 2027$/, /Assigned to wes/]);
     expect(await rest('GET', `/tasks/${id}`)).toMatchObject({
       title: 'Renamed',
       priority: 'urgent',
@@ -254,8 +254,31 @@ test.describe('task panel', () => {
     await expect(announcement(page)).toHaveText(`Comment added to ${id}.`);
     await expect(panel(page).getByRole('heading', { name: 'Comments (2)' })).toBeVisible();
     const comments = panel(page).getByRole('list').last().getByRole('listitem');
+    // Dates are written out: day, month in words, year, then a 24-hour time.
+    await expect(comments.first().locator('time')).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4} at \d\d:\d\d$/);
     await expect(comments).toHaveText([/@ada.*From the API/s, /@ada.*A reply here/s]);
     await expect(comments.last().locator('em')).toHaveText('reply');
+  });
+
+  test.describe('in another time zone', () => {
+    test.use({ timezoneId: 'Asia/Tokyo' });
+    test("times are in the reader's zone, also when the page is loaded with the task open", async ({ page, project }) => {
+      const id = await project.task('Zoned', { column: 'Todo' });
+      const { comment } = await rest('POST', `/tasks/${id}/comments`, { body: 'When?' });
+      const tokyo = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Tokyo',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(new Date(comment.created_at));
+      const time = panel(page).getByRole('list').last().locator('time');
+      // The server doesn't know the reader's zone; the page corrects the time once it is running.
+      await open(page, project, id);
+      await expect(time).toHaveText(new RegExp(` at ${tokyo}$`));
+      await page.goto(`/p/${project.key}`);
+      await cardLink(page, id).click();
+      await expect(time).toHaveText(new RegExp(` at ${tokyo}$`));
+    });
   });
 
   test('Markdown cannot inject scripts or event handlers', async ({ page, project }) => {

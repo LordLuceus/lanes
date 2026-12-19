@@ -5,6 +5,7 @@ import { For, Show, createMemo } from 'solid-js';
 import { CATEGORY_LABEL } from '../components/board/Board';
 import { PRIORITY_LABEL } from '../components/board/TaskCard';
 import { getProjects, getSession, searchTasks } from '../lib/api';
+import { longDate } from '../lib/dates';
 import { CATEGORIES, PRIORITIES, type SearchFilters } from '../lib/types';
 
 export const route = {
@@ -188,7 +189,7 @@ export default function Search() {
                           t().priority === 'none' ? null : `${PRIORITY_LABEL[t().priority]} priority`,
                           t().assignee ? `assigned to ${t().assignee}` : 'unassigned',
                           t().labels.length ? `labels: ${t().labels.join(', ')}` : null,
-                          t().due_date ? `due ${t().due_date}` : null,
+                          t().due_date ? `due ${longDate(t().due_date!)}` : null,
                           t().blocked_reason ? `blocked: ${t().blocked_reason}` : null,
                           t().archived ? 'archived' : null,
                         ]

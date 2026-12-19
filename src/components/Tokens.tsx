@@ -1,11 +1,12 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 
 import { getTokens } from '../lib/api';
+import { plainDate } from '../lib/dates';
 import { createToken, revokeToken } from '../lib/mutations';
 import type { TokenCreated } from '../lib/types';
 import { useAnnounce } from './announcer';
 
-const day = (iso: string | null) => (iso ? iso.slice(0, 10) : 'never');
+const day = (iso: string | null) => (iso ? plainDate(iso) : 'never');
 
 /** Create, list and revoke personal access tokens: your own, or (for admins) those of `username`. */
 export function Tokens(props: { username?: string }) {

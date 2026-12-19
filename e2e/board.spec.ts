@@ -19,6 +19,7 @@ test.describe('board', () => {
   });
 
   test('a card says its id, priority, labels, due date and assignee as separate items', async ({ page, project }) => {
+    // The due date is read in full ("Monday, 1 March 2027") and shown briefly.
     const id = await project.task('Ship it', { priority: 'high', due_date: '2027-03-01', assignee: ACCOUNTS.agent.username });
     await page.goto(`/p/${project.key}`);
     await expect(card(page, id)).toMatchAriaSnapshot(`
@@ -29,9 +30,10 @@ test.describe('board', () => {
         - button "Move ${id} to…"
         - list:
           - listitem: High
-          - listitem: Due 2027-03-01
+          - listitem: Due Monday, 1 March 2027
           - listitem: Assigned to bot (agent)
     `);
+    await expect(card(page, id).getByText('Due Mon, 1 Mar 2027')).toBeVisible();
   });
 
   test('typing a title under a column adds a task there', async ({ page, project }) => {

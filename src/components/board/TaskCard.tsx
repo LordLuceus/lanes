@@ -2,6 +2,7 @@ import { DropdownMenu } from '@kobalte/core/dropdown-menu';
 import { Draggable, Droppable, type DragDropManager } from '@dnd-kit/dom';
 import { For, Show, createEffect } from 'solid-js';
 
+import { longDate, shortDate } from '../../lib/dates';
 import type { BoardColumn, BoardData, TaskSummary } from '../../lib/types';
 
 export type Placement = { position?: 'top' | 'bottom'; before?: string; after?: string };
@@ -168,7 +169,13 @@ export function TaskCard(props: {
         <PriorityBadge priority={props.task.priority} />
         <For each={props.task.labels}>{(name) => <LabelChip name={name} colour={colourOf(name)} />}</For>
         <Show when={props.task.due_date}>
-          <li class="chip border-line text-muted">Due {props.task.due_date}</li>
+          {(due) => (
+            <li class="chip border-line text-muted">
+              {/* Read in full, shown briefly: there is little room on a card. */}
+              <span class="sr-only">{`Due ${longDate(due())}`}</span>
+              <span aria-hidden="true">{`Due ${shortDate(due())}`}</span>
+            </li>
+          )}
         </Show>
         <Show when={props.task.assignee}>
           <li class="chip ml-auto border-line">

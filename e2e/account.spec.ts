@@ -29,6 +29,19 @@ test.describe('account', () => {
     await page.reload();
     await expect(page.getByTestId('new-token')).toHaveCount(0);
     await expect(page.getByRole('row', { name: /Laptop/ })).toContainText(`${token.slice(0, 17)}…`);
+    // Expiry and last use are written out, not shown as 2027-01-02.
+    await expect(
+      page
+        .getByRole('row', { name: /Laptop/ })
+        .getByRole('cell')
+        .nth(1),
+    ).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
+    await expect(
+      page
+        .getByRole('row', { name: /Laptop/ })
+        .getByRole('cell')
+        .nth(2),
+    ).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
 
     await page.getByRole('button', { name: 'Revoke Laptop' }).click();
     await expect(announcement(page)).toHaveText('Token Laptop revoked.');
